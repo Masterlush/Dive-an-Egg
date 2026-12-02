@@ -1,0 +1,6 @@
+node_modules/
+dist/
+google_drive/
+tools/offline-browser/out/
+*.log
+shots/.tmp/

@@ -1,0 +1,23 @@
+{
+  "name": "egg-dive",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dive an Egg - a 3D ocean egg-diving game (browser build + Roblox Studio port)",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node serve.mjs",
+    "test": "node test.mjs",
+    "test:stamina": "node test-stamina.mjs",
+    "test:core": "node core-test.mjs",
+    "test:errors": "node errtrace.mjs",
+    "test:roblox": "python3 roblox/tests/smoke_test.py",
+    "shots": "node tools/shoot.mjs",
+    "build:roblox": "cd roblox && python3 build_place.py"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2",
+    "three": "^0.187.0"
+  }
+}
