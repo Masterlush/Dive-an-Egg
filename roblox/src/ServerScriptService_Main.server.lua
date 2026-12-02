@@ -164,6 +164,17 @@ local eggList = {}     -- { model, body, rarity, zone, active, respawnAt, home }
 local staminaZone = nil
 local bigEggs = {}     -- { model, body, guardianModel, guardianBody, zone, home, radius, angle, claimed, respawnAt, attacked }
 
+-- the grove's egg record (nil when it has been stolen and is respawning)
+local function brambleOf(zone)
+	for _, big in ipairs(bigEggs) do
+		if big.zone.id == zone.id then
+			return big
+		end
+	end
+	return nil
+end
+
+
 local function spawnEggModel(rarity, zone, position)
 	local model, body = SharedUtil.MakeEgg(rarity, 1)
 	body.Position = position
@@ -502,6 +513,123 @@ local function buildIsland()
 	return island
 end
 
+-- The one forest block: a drowned bramble grove rather than a reef bowl.
+-- Trunks, thorns, a root arch and a vine nest around the Big Egg.
+local function buildBrambleGrove(zone, center, floorY, siteFolder)
+	local M = Config.STUD
+	local moss = Color3.fromRGB(43, 90, 52)
+	local bark = Color3.fromRGB(60, 44, 31)
+	local thorn = Color3.fromRGB(143, 174, 78)
+	local half = Config.Ocean.SiteHalf * M
+
+	-- mossy floor swallowing the sand bowl
+	local floorPart = part({
+		Name = "MossFloor", Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(2.4, 22 * M, 22 * M),
+		CFrame = CFrame.new(center.X, floorY - 0.6, center.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = moss, Material = Enum.Material.Grass, CanCollide = true,
+	})
+	floorPart.Parent = siteFolder
+	local mound = part({
+		Name = "NestMound", Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(3.2, 12 * M, 12 * M),
+		CFrame = CFrame.new(center.X, floorY + 0.8, center.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = moss, Material = Enum.Material.Grass, CanCollide = true,
+	})
+	mound.Parent = siteFolder
+
+	-- twisted trunks + thorn canopies around the clearing (+Z face left open)
+	for i = 1, 16 do
+		local a = (i / 16) * math.pi * 2
+		local open = math.max(0, math.cos(a - math.pi / 2))
+		local r = (6 + math.random() * 3.2) * M * (1 + open * 0.12)
+		local h = (7 + math.random() * 4) * M
+		local x, z = center.X + math.cos(a) * r, center.Z + math.sin(a) * r
+		local trunk = part({
+			Name = "BrambleTrunk", Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(h, 1.5, 1.5),
+			CFrame = CFrame.new(x, floorY + h / 2, z)
+				* CFrame.Angles(0, math.random() * 3, math.rad(90) + math.rad(math.random() * 12 - 6)),
+			Color = bark, Material = Enum.Material.Wood, CanCollide = false,
+		})
+		trunk.Parent = siteFolder
+		for k = 1, 2 do
+			local canopy = part({
+				Name = "ThornCanopy", Shape = Enum.PartType.Ball,
+				Size = Vector3.new(5 + math.random() * 3, 4 + math.random() * 2, 5 + math.random() * 3),
+				CFrame = CFrame.new(x + (math.random() - 0.5) * 2, floorY + h + k * 1.6, z + (math.random() - 0.5) * 2),
+				Color = thorn, Material = Enum.Material.Grass, CanCollide = false,
+			})
+			canopy.Parent = siteFolder
+		end
+	end
+
+	-- thorn stems pushing out of the moss
+	for i = 1, 40 do
+		local a = math.random() * math.pi * 2
+		local r = (3 + math.random() * 6) * M
+		local spike = part({
+			Name = "Thorn", Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(2 + math.random() * 3, 0.5, 0.5),
+			CFrame = CFrame.new(center.X + math.cos(a) * r, floorY + 1, center.Z + math.sin(a) * r)
+				* CFrame.Angles(math.random() * 0.8, math.random() * 3, math.rad(90)),
+			Color = thorn, Material = Enum.Material.Grass, CanCollide = false,
+		})
+		spike.Parent = siteFolder
+	end
+
+	-- root arch over the way in (+Z)
+	for _, side in ipairs({ -1, 1 }) do
+		local leg = part({
+			Name = "RootArch", Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(7 * M, 1.6, 1.6),
+			CFrame = CFrame.new(center.X + side * 6 * M, floorY + 3.4 * M, center.Z + 6 * M)
+				* CFrame.Angles(0, 0, math.rad(90 - 26 * side)),
+			Color = Color3.fromRGB(74, 53, 36), Material = Enum.Material.Wood, CanCollide = false,
+		})
+		leg.Parent = siteFolder
+	end
+	local lintel = part({
+		Name = "RootArch", Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(9 * M, 1.5, 1.5),
+		CFrame = CFrame.new(center.X, floorY + 6.4 * M, center.Z + 6 * M) * CFrame.Angles(0, math.rad(90), math.rad(90)),
+		Color = Color3.fromRGB(74, 53, 36), Material = Enum.Material.Wood, CanCollide = false,
+	})
+	lintel.Parent = siteFolder
+
+	-- the vine nest the Big Egg sits in
+	for i = 1, 10 do
+		local a = (i / 10) * math.pi * 2
+		local coil = part({
+			Name = "VineNest", Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(2.4, 0.7, 0.7),
+			CFrame = CFrame.new(center.X + math.cos(a) * 1.9 * M, floorY + 1.8 * M, center.Z + math.sin(a) * 1.9 * M)
+				* CFrame.Angles(0, -a, math.rad(90)),
+			Color = Color3.fromRGB(96, 156, 52), Material = Enum.Material.Grass, CanCollide = false,
+		})
+		coil.Parent = siteFolder
+	end
+
+	-- green spore lamps: the only light in the grove
+	for i = 1, 7 do
+		local a = (i / 7) * math.pi * 2
+		local r = (4 + math.random() * 4) * M
+		local glow = part({
+			Name = "SporeLamp", Shape = Enum.PartType.Ball,
+			Size = Vector3.new(0.9, 0.9, 0.9),
+			CFrame = CFrame.new(center.X + math.cos(a) * r, floorY + (3 + math.random() * 5) * M, center.Z + math.sin(a) * r),
+			Color = Color3.fromRGB(150, 232, 118), Material = Enum.Material.Neon, Transparency = 0.25, CanCollide = false,
+		})
+		glow.Parent = siteFolder
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(160, 236, 130)
+		l.Range = 26
+		l.Brightness = 0.9
+		l.Shadows = false
+		l.Parent = glow
+	end
+end
+
 local function buildReefs()
 	local M = Config.STUD
 	local reefs = Instance.new("Model")
@@ -543,9 +671,13 @@ local function buildReefs()
 			rock.Parent = siteFolder
 		end
 
+		if zone.kind == "forest" then
+			buildBrambleGrove(zone, center, floorY, siteFolder)
+		end
+
 		-- themed props
-		local propName = ({ "Coral", "Coral", "Kelp", "Crystal", "Crystal" })[zone.id + 1]
-		for i = 1, 16 do
+		local propName = ({ "Coral", "Coral", "Kelp", "Crystal", "Crystal", "Bramble" })[zone.id + 1]
+		for i = 1, (zone.kind == "forest" and 0 or 16) do
 			local a = math.random() * math.pi * 2
 			local r = math.random() * 10 * M
 			local h = (propName == "Kelp") and (6 + math.random() * 9) * M or (2 + math.random() * 4) * M
@@ -709,13 +841,21 @@ local function buildBigEggs()
 		local home = Vector3.new(center.X * M, (zone.floorY + 2.4) * M, center.Z * M)
 
 		local bigRarity = { id = "big", name = "BIG EGG", color = Color3.fromRGB(255, 215, 106) }
-		local model, body = SharedUtil.MakeEgg(bigRarity, 3.2)
+		local isGrove = zone.kind == "forest"
+		local model, body = SharedUtil.MakeEgg(bigRarity, isGrove and 1.1 or 3.2)
 		body.Position = home
 		model.Name = "BigEgg_" .. zone.id
 		model.Parent = worldFolder.BigEggs
 
-		local guardianModel, guardianBody = SharedUtil.MakeGuardian(zone)
-		guardianBody.Position = home + Vector3.new(0, 9, 0)
+		local guardianModel, guardianBody
+		if isGrove then
+			-- sits beside the nest on the moss, not floating over the egg
+			guardianModel, guardianBody = SharedUtil.MakeBrambleMother(zone)
+			guardianBody.Position = home + Vector3.new(-11, -3 * M, -2)
+		else
+			guardianModel, guardianBody = SharedUtil.MakeGuardian(zone)
+			guardianBody.Position = home + Vector3.new(0, 9, 0)
+		end
 		guardianModel.Parent = worldFolder.Guardians
 
 		local prompt = Instance.new("ProximityPrompt")
@@ -734,6 +874,7 @@ local function buildBigEggs()
 			guardianBody = guardianBody,
 			zone = zone,
 			home = home,
+			restPos = guardianBody.Position,
 			radius = 6 * M,
 			angle = math.random() * math.pi * 2,
 			claimed = false,
@@ -1000,10 +1141,18 @@ local function stealBigEgg(player, state, big)
 	big.claimed = true
 	big.respawnAt = os.clock() + Config.BigEggRespawnSeconds
 	big.model.Parent = nil
-	big.guardianModel.Parent = nil
 	setAttributes(player, state)
 	broadcast(player.DisplayName .. " stole the " .. (Config.GuardianNames[big.zone.id + 1] or "Guardian") .. "'s BIG EGG!", "gold")
 	GameEvent:FireAllClients({ kind = "bigegg", zone = big.zone.id })
+
+	-- the bramble grove has a keeper: she does not orbit, she hunts
+	if big.zone.id == Config.Bramble.zoneId then
+		big.provoked = true
+		big.provokedAt = os.clock()
+		big.chase = { active = true, gaveUpAt = 0, lastHit = 0 }
+	else
+		big.guardianModel.Parent = nil
+	end
 end
 
 local function washedAway(player, state)
@@ -1221,6 +1370,10 @@ local function stepPlayer(player, state, dt, now)
 			hrp.AssemblyLinearVelocity = Vector3.new(vel.X * 0.97, vel.Y, vel.Z * 0.97)
 		elseif zone.hazard == "dark" then
 			-- handled by the client light falloff; the server just nags
+		elseif zone.hazard == "bramble" then
+			local awake = brambleOf(zone) and brambleOf(zone).chase and brambleOf(zone).chase.active
+			local drag = awake and 0.9 or 0.25
+			hrp.AssemblyLinearVelocity = Vector3.new(vel.X * (1 - drag * dt), vel.Y, vel.Z * (1 - drag * dt))
 		elseif zone.hazard == "storm" then
 			hrp.AssemblyLinearVelocity = vel + Vector3.new(math.sin(now * 1.7) * zone.hazardPower * STUD * dt * 6, 0, math.cos(now * 1.3) * zone.hazardPower * STUD * dt * 6)
 		end
@@ -1242,10 +1395,19 @@ local function stepPlayer(player, state, dt, now)
 
 	-- guardian damage + movement handled in world step
 	for _, big in ipairs(bigEggs) do
-		if not big.claimed and (pos - big.guardianBody.Position).Magnitude < 13 and now > state.slamCooldown then
-			state.slamCooldown = now + 1.5
-			data.hull = math.max(0, data.hull - Config.GuardianDamage)
-			Toast:FireClient(player, { text = (Config.GuardianNames[big.zone.id + 1] or "The Guardian") .. " slams you!", kind = "warn" })
+		local brambleHit = big.zone.id == Config.Bramble.zoneId and big.chase and big.chase.active
+		local reach = brambleHit and (Config.Bramble.catchRadius * STUD) or 13
+		local ready = brambleHit and (now > (state.brambleHitAt or 0)) or (not big.claimed and now > state.slamCooldown)
+		if ready and (pos - big.guardianBody.Position).Magnitude < reach then
+			if brambleHit then
+				state.brambleHitAt = now + Config.Bramble.hitDelay
+				data.hull = math.max(0, data.hull - Config.Bramble.damage)
+				Toast:FireClient(player, { text = "The Bramble Mother rakes you — keep swimming!", kind = "warn" })
+			else
+				state.slamCooldown = now + 1.5
+				data.hull = math.max(0, data.hull - Config.GuardianDamage)
+				Toast:FireClient(player, { text = (Config.GuardianNames[big.zone.id + 1] or "The Guardian") .. " slams you!", kind = "warn" })
+			end
 			local dir = (pos - big.guardianBody.Position)
 			dir = Vector3.new(dir.X, math.abs(dir.Y) + 4, dir.Z)
 			if dir.Magnitude > 0.1 then
@@ -1256,6 +1418,15 @@ local function stepPlayer(player, state, dt, now)
 			local vel = hrp.AssemblyLinearVelocity
 			hrp.AssemblyLinearVelocity = Vector3.new(vel.X + dir.X * 60, vel.Y + dir.Y * 60, vel.Z + dir.Z * 60)
 		end
+	end
+
+	-- HUD: how far away the bramble mother is (-1 when she is asleep)
+	local bramble = brambleOf(Config.Zones[Config.Bramble.zoneId + 1])
+	if bramble and bramble.chase and bramble.chase.active then
+		local gap = (pos - bramble.guardianBody.Position).Magnitude / STUD
+		player:SetAttribute("ChaseDist", gap)
+	else
+		player:SetAttribute("ChaseDist", -1)
 	end
 
 	-- ---------------------------------------------------------- stamina training
@@ -1327,23 +1498,89 @@ local function stepEggs(dt, now)
 	end
 end
 
+-- nearest diver to a point, in metres
+local function nearestDiver(posStuds)
+	local best, bestD = nil, math.huge
+	for player, state in pairs(players) do
+		local char = state.character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local d = (hrp.Position - posStuds).Magnitude
+			if d < bestD then
+				bestD, best = d, hrp
+			end
+		end
+	end
+	return best, bestD
+end
+
+local function stepBrambleChase(big, dt, now)
+	local target, gap = nearestDiver(big.guardianBody.Position)
+	local home = big.home
+	local body = big.guardianBody
+	local b = Config.Bramble
+	local leash = b.leash * STUD
+
+	if not target then
+		big.chase.active = false
+	end
+	if big.chase.active and target then
+		local toTarget = target.Position - body.Position
+		local flat = Vector3.new(toTarget.X, 0, toTarget.Z)
+		local speed = big.zone.guardianSpeed * b.speedMul * STUD
+		if flat.Magnitude > b.catchRadius * STUD * 0.8 then
+			local step = flat.Unit * speed * dt
+			body.CFrame = CFrame.new(body.Position + step) * CFrame.Angles(0, math.atan(flat.X, flat.Z), 0)
+		end
+		local playerAway = hypot((target.Position.X - home.X) / STUD, (target.Position.Z - home.Z) / STUD)
+		local strayed = hypot((body.Position.X - home.X) / STUD, (body.Position.Z - home.Z) / STUD)
+		if playerAway > b.leash or strayed > b.leash or now - big.provokedAt > b.cooldown then
+			big.chase.active = false
+			big.chase.gaveUpAt = now
+			big.provoked = false
+			big.guardianModel.Parent = nil
+		end
+	elseif big.provoked then
+		-- walked home: fade her back into the nest area
+		local back = big.home + Vector3.new(-11, -3 * STUD, -2)
+		local delta = back - body.Position
+		if delta.Magnitude < 4 then
+			body.CFrame = CFrame.new(back)
+			big.provoked = false
+			big.guardianModel.Parent = nil
+		else
+			body.CFrame = CFrame.new(body.Position + delta.Unit * big.zone.guardianSpeed * STUD * dt)
+		end
+	end
+end
+
 local function stepBigEggs(dt, now)
 	for _, big in ipairs(bigEggs) do
+		if big.chase then
+			stepBrambleChase(big, dt, now)
+		end
 		if big.claimed then
 			if now >= big.respawnAt then
 				big.claimed = false
+				big.provoked = false
+				if big.chase then
+					big.chase.active = false
+					big.guardianBody.CFrame = CFrame.new(big.restPos)
+				end
 				placeEggBig(big)
 			end
 		else
 			local bob = math.sin(now * 1.2 + big.zone.id) * 1.6
 			big.body.CFrame = CFrame.new(big.home + Vector3.new(0, bob, 0)) * CFrame.Angles(0, now * 0.3, 0)
-			-- guardian circle
-			big.angle += (big.zone.guardianSpeed * STUD / big.radius) * dt * 0.55
-			local gx = big.home.X + math.cos(big.angle) * big.radius
-			local gz = big.home.Z + math.sin(big.angle) * big.radius
-			local gy = big.home.Y + 9 + math.sin(now * 1.3 + big.zone.id) * 3
-			local look = math.atan(big.home.Z - gz, big.home.X - gx)
-			big.guardianBody.CFrame = CFrame.new(gx, gy, gz) * CFrame.Angles(0, -look + math.pi / 2, 0)
+			-- guardian circle (the bramble mother just breathes beside her nest)
+			if big.zone.kind ~= "forest" then
+				big.angle += (big.zone.guardianSpeed * STUD / big.radius) * dt * 0.55
+				local gx = big.home.X + math.cos(big.angle) * big.radius
+				local gz = big.home.Z + math.sin(big.angle) * big.radius
+				local gy = big.home.Y + 9 + math.sin(now * 1.3 + big.zone.id) * 3
+				local look = math.atan(big.home.Z - gz, big.home.X - gx)
+				big.guardianBody.CFrame = CFrame.new(gx, gy, gz) * CFrame.Angles(0, -look + math.pi / 2, 0)
+			end
 		end
 	end
 end

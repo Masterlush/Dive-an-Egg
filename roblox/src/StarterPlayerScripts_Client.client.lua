@@ -463,6 +463,16 @@ end
 local trainTag = newLabel(gui, { Position = UDim2.new(0.5, -140, 1, -190), Size = UDim2.fromOffset(280, 34), Text = "💪 TRAINING STAMINA", TextSize = 16, Font = Enum.Font.GothamBlack, BackgroundColor3 = Color3.fromRGB(255, 209, 102), TextColor3 = Color3.fromRGB(58, 36, 0), Visible = false })
 local tt = Instance.new("UICorner"); tt.CornerRadius = UDim.new(1, 0); tt.Parent = trainTag
 
+-- bramble chase warning: shown while the grove guardian is awake (server sends
+-- the gap in metres through the ChaseDist attribute; -1 = all clear)
+local chaseBanner = newLabel(gui, {
+	Position = UDim2.new(0.5, -200, 0, 214), Size = UDim2.fromOffset(400, 42),
+	Text = "BRAMBLE MOTHER — 0 m", TextSize = 18, Font = Enum.Font.GothamBlack,
+	BackgroundColor3 = Color3.fromRGB(104, 22, 10), TextColor3 = Color3.fromRGB(255, 230, 212),
+	Visible = false,
+})
+local cb = Instance.new("UICorner"); cb.CornerRadius = UDim.new(1, 0); cb.Parent = chaseBanner
+
 poolBtn.MouseButton1Click:Connect(function()
 	if currentPanel == "CURRENT POOL" then closePanels() else openPanel("CURRENT POOL"); refreshStamina() end
 end)
@@ -647,6 +657,15 @@ local function updateHUD(dt)
 	staminaFill.Size = UDim2.fromScale(staminaLevel >= Config.Stamina.maxLevel and 1 or math.clamp(staminaXp / staminaNeed, 0, 1), 1)
 	staminaNum.Text = staminaLevel >= Config.Stamina.maxLevel and "MAX" or (math.floor(staminaXp) .. "/" .. staminaNeed)
 	trainTag.Visible = player:GetAttribute("Training") == true
+
+	local chaseDist = player:GetAttribute("ChaseDist") or -1
+	if chaseDist and chaseDist >= 0 then
+		chaseBanner.Visible = true
+		chaseBanner.Text = string.format("BRAMBLE MOTHER — %dm", math.max(1, math.floor(chaseDist)))
+		chaseBanner.BackgroundColor3 = chaseDist < 12 and Color3.fromRGB(150, 26, 10) or Color3.fromRGB(104, 22, 10)
+	else
+		chaseBanner.Visible = false
+	end
 
 	coinsLabel.Text = fmt(coins)
 	rateLabel.Text = string.format("+%.1f/s", income)

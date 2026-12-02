@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // UI — HUD, panels, modals, toasts, touch controls.
 // ---------------------------------------------------------------------------
-import { RARITIES, rarityById, UPGRADES, upgradeCost, SPECIES, ZONES, REBIRTH_REQ, CODES, STAMINA, POOL_TIERS, poolTier } from './config.js';
+import { RARITIES, rarityById, UPGRADES, upgradeCost, SPECIES, ZONES, REBIRTH_REQ, CODES, STAMINA, POOL_TIERS, poolTier, CHASE } from './config.js';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
@@ -38,6 +38,8 @@ export class UI {
       toasts: $('toasts'),
       crosshair: $('crosshair'),
       pressure: $('pressureWarning'),
+      chase: $('chaseBanner'),
+      hurt: $('hurtFlash'),
       joystick: $('joystick'),
       joystickKnob: $('joystickKnob'),
       modalRoot: $('modalRoot'),
@@ -218,6 +220,12 @@ export class UI {
         row.classList.toggle('locked', (g.save.staminaLevel || 0) < need);
       }
     }
+    // damage / chase vignette: red creeps in as she closes the gap
+    if (this.el.hurt) {
+      const chaseGlow = this.chaseDist == null ? 0
+        : Math.max(0, Math.min(1, 1 - this.chaseDist / 22)) * 0.55;
+      this.el.hurt.style.opacity = Math.max(p.hurtFlash * 0.75, chaseGlow).toFixed(3);
+    }
     this.el.pressure.classList.toggle('show', p.overPressure);
     if (p.overPressure) this.el.pressure.textContent = `⚠ PRESSURE — suit rated to ${p.depthLimit}m, you are at ${p.depth.toFixed(0)}m!`;
 
@@ -278,6 +286,16 @@ export class UI {
   }
 
   setPrompt(text) { this.promptText = text; }
+
+  // Bramble Mother chase HUD: pass the gap in metres, or null to clear.
+  setChase(dist) {
+    this.chaseDist = dist;
+    if (!this.el.chase) return;
+    if (dist == null) { this.el.chase.classList.remove('show', 'near'); return; }
+    this.el.chase.classList.add('show');
+    this.el.chase.classList.toggle('near', dist < CHASE.catchRadius * 3);
+    this.el.chase.textContent = `⚠ BRAMBLE MOTHER — ${Math.max(1, Math.round(dist))} m`;
+  }
 
   showBanner(name, zoneId, need = 0) {
     const req = need > 0 ? ` · STAMINA ${need}` : ' · OPEN';

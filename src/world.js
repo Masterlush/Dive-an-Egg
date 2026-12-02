@@ -4,7 +4,8 @@
 // Everything procedural, no external assets.
 // ---------------------------------------------------------------------------
 import * as THREE from 'three';
-import { OCEAN, ZONES, RARITIES, GUARDIANS, zoneAtDepth, zoneAtSite, rarityById, speciesForZone, ZONE_ANGLES, SITE_HALF } from './config.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { OCEAN, ZONES, RARITIES, GUARDIANS, zoneAtDepth, zoneAtSite, rarityById, speciesForZone, ZONE_ANGLES, SITE_HALF, BRAMBLE_ZONE, CHASE, BRAMBLE_MODEL } from './config.js';
 import { Base } from './base.js';
 
 // biome site centres (same bearings as the dock trails)
@@ -174,6 +175,7 @@ export class World {
     this.base = new Base(this.scene);
     this._buildEggs();
     this._buildBigEggsAndGuardians();
+    this._loadBramblePet();
     this._buildAmbientFish();
     this._buildParticles();
     this._buildBubbles();
@@ -501,10 +503,332 @@ export class World {
           zone.streamers.push(m);
         }
       }
+      if (zone.kind === 'forest') this._buildBrambleGrove(zone, c, half, fy);
     });
   }
 
-  // --- eggs ----------------------------------------------------------------
+  // --- bramble hollow: the drowned grove + its guardian --------------------
+  // One block, one monster. A ring of twisted bramble trees leans over a mossy
+  // clearing, a root arch marks the way in, and the Bramble Mother naps in her
+  // vine nest beside the Big Egg. Steal that egg and she hunts you down.
+  // Nothing here is dry land: the grove is just a denser patch of seafloor.
+  _buildBrambleGrove(zone, c, half, fy) {
+    const mossMat = new THREE.MeshLambertMaterial({ color: 0x2b5a34, flatShading: true });
+    const barkMat = new THREE.MeshLambertMaterial({ color: 0x3c2c1f, flatShading: true });
+    const thornMat = new THREE.MeshLambertMaterial({ color: 0x8fae4e, flatShading: true });
+    const vineMat = new THREE.MeshLambertMaterial({ color: 0x4d7f37, flatShading: true });
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    const rnd = (a, b) => a + Math.random() * (b - a);
+
+    // mossy floor + the mound the nest sits on
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(half * 1.04, half * 1.12, 1.5, 34, 1), mossMat);
+    floor.position.set(c.x, fy - 0.62, c.z);
+    this.scene.add(floor);
+    const mound = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 7.6, 1.2, 26, 1), mossMat);
+    mound.position.set(c.x, fy + 0.6, c.z);
+    this.scene.add(mound);
+
+    // ---- twisted trunks around the rim (instanced) ------------------------
+    const N = 14;
+    const trunkGeo = new THREE.CylinderGeometry(0.3, 0.55, 9.5, 6, 1);
+    const trunks = new THREE.InstancedMesh(trunkGeo, barkMat, N);
+    const canopy = new THREE.InstancedMesh(new THREE.ConeGeometry(1.25, 2.4, 5), thornMat, N * 2);
+    const vineCount = 20;
+    const vines = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.1, 7.5, 4), vineMat, vineCount);
+    const trees = [];
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 + rnd(-0.12, 0.12);
+      // leave the +z face thinned out so you can swim straight into the clearing
+      const open = Math.max(0, Math.cos(a - Math.PI / 2));
+      const r = rnd(half * 0.74, half * 0.96) * (1 + open * 0.14);
+      const h = rnd(6, 11);
+      const lean = rnd(-0.3, 0.3);
+      const x = c.x + Math.cos(a) * r;
+      const z = c.z + Math.sin(a) * r;
+      trees.push({ x, z, h, a });
+      dummy.position.set(x, fy + h / 2 - 0.4, z);
+      dummy.rotation.set(lean * 0.6, rnd(0, 3), lean);
+      dummy.scale.set(1, h / 9.5, 1);
+      dummy.updateMatrix();
+      trunks.setMatrixAt(i, dummy.matrix);
+      for (let k = 0; k < 2; k++) {
+        dummy.position.set(x + rnd(-1.1, 1.1), fy + h + k * 0.9 + rnd(-0.3, 0.3), z + rnd(-1.1, 1.1));
+        dummy.rotation.set(rnd(-0.6, 0.6), rnd(0, 3), rnd(-0.6, 0.6));
+        const sc = rnd(0.65, 1.0);
+        dummy.scale.set(sc, sc * rnd(0.9, 1.3), sc);
+        dummy.updateMatrix();
+        canopy.setMatrixAt(i * 2 + k, dummy.matrix);
+        col.setHSL(0.24 + rnd(-0.04, 0.05), 0.45, 0.22 + rnd(0, 0.1));
+        canopy.setColorAt(i * 2 + k, col);
+      }
+    }
+    for (let i = 0; i < vineCount; i++) {
+      const tr = trees[i % trees.length];
+      dummy.position.set(tr.x + rnd(-2.4, 2.4), fy + tr.h * 0.58 + rnd(-1, 1.5), tr.z + rnd(-2.4, 2.4));
+      dummy.rotation.set(rnd(-0.18, 0.18), rnd(0, 3), rnd(-0.18, 0.18));
+      dummy.scale.set(1, rnd(0.7, 1.5), 1);
+      dummy.updateMatrix();
+      vines.setMatrixAt(i, dummy.matrix);
+    }
+    for (const im of [trunks, canopy, vines]) {
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere();
+      this.scene.add(im);
+    }
+
+    // ---- thorn stems pushing up out of the moss (instanced) --------------
+    const TH = 60;
+    const thorns = new THREE.InstancedMesh(new THREE.ConeGeometry(0.16, 1.5, 4), thornMat, TH);
+    for (let i = 0; i < TH; i++) {
+      const a = rnd(0, Math.PI * 2);
+      const rim = Math.random() < 0.75;
+      const r = rim ? rnd(half * 0.55, half * 0.95) : rnd(2.6, half * 0.5);
+      dummy.position.set(c.x + Math.cos(a) * r, fy + rnd(0.3, 0.8), c.z + Math.sin(a) * r);
+      dummy.rotation.set(rnd(-0.6, 0.6), rnd(0, 3), rnd(-0.6, 0.6));
+      dummy.scale.set(rnd(0.9, 2.1), rnd(1.0, 2.4), rnd(0.9, 2.1));
+      dummy.updateMatrix();
+      thorns.setMatrixAt(i, dummy.matrix);
+    }
+    thorns.instanceMatrix.needsUpdate = true;
+    thorns.computeBoundingSphere();
+    this.scene.add(thorns);
+
+    // ---- root arch over the entrance (+z face) ---------------------------
+    const archMat = new THREE.MeshLambertMaterial({ color: 0x4a3524, flatShading: true });
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(half * 0.6, 0.45, 6, 24, Math.PI), archMat);
+    arch.position.set(c.x, fy + 1.1, c.z + half * 0.62);
+    this.scene.add(arch);
+    const ribs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.24, 2.6, 4), thornMat, 6);
+    for (let i = 0; i < 6; i++) {
+      const ang = Math.PI * ((i + 0.5) / 6);
+      dummy.position.set(
+        c.x + Math.cos(ang) * half * 0.6,
+        fy + 1.1 + Math.sin(ang) * half * 0.6 + 0.9,
+        c.z + half * 0.62
+      );
+      dummy.rotation.set(0, 0, rnd(-0.9, 0.9));
+      dummy.scale.setScalar(rnd(0.7, 1.2));
+      dummy.updateMatrix();
+      ribs.setMatrixAt(i, dummy.matrix);
+    }
+    ribs.instanceMatrix.needsUpdate = true;
+    ribs.computeBoundingSphere();
+    this.scene.add(ribs);
+
+    // ---- glowing spores: the only light down here ------------------------
+    const spores = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.14, 6, 5),
+      new THREE.MeshBasicMaterial({ color: 0xd6ff9a }),
+      60
+    );
+    for (let i = 0; i < 60; i++) {
+      dummy.position.set(
+        c.x + rnd(-half, half),
+        fy + rnd(0.8, Math.min(Math.abs(fy), 9)),
+        c.z + rnd(-half, half)
+      );
+      dummy.scale.setScalar(rnd(0.6, 1.6));
+      dummy.updateMatrix();
+      spores.setMatrixAt(i, dummy.matrix);
+    }
+    spores.instanceMatrix.needsUpdate = true;
+    spores.computeBoundingSphere();
+    this.scene.add(spores);
+
+    // dim green halos (kept weak: additive glow washes out compact bowls)
+    zone.lamps = [];
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: getGlowTexture(), color: 0x8fe36a, transparent: true, opacity: 0.34,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      s.scale.setScalar(rnd(3.5, 6));
+      s.position.set(
+        c.x + Math.cos(a) * rnd(4, half * 0.95),
+        fy + rnd(2.5, 8),
+        c.z + Math.sin(a) * rnd(4, half * 0.95)
+      );
+      this.scene.add(s);
+      zone.lamps.push(s);
+    }
+    zone.grove = { trunks, canopy, vines, spores };
+  }
+
+  // --- the Bramble Mother --------------------------------------------------
+  // The sculpt is dropped onto zone 5 in place of the procedural guardian.
+  // Its vine nest is split off the mesh at load time so the nest can stay put
+  // under the Big Egg while the creature itself walks, turns and charges.
+  _loadBramblePet() {
+    const be = this.bigEggs[BRAMBLE_ZONE];
+    if (!be) return;
+    const zone = ZONES[BRAMBLE_ZONE];
+    this.bramble = { pet: null, ready: false, be, provoked: false };
+    const S = 2.0;              // sculpt is ~3.2 units tall -> ~6.4 m beast
+    const NEST = new THREE.Vector3(2.05, 0.35, 0.72);   // nest centre, model units
+    const BODY = new THREE.Vector3(0, 1.4, 0.2);        // body centre, model units
+    new GLTFLoader().load(BRAMBLE_MODEL, (gltf) => {
+      const src = gltf.scene;
+      src.scale.setScalar(S);
+      src.updateMatrixWorld(true);
+
+      // ---- split the sculpted nest off the body -------------------------
+      const inNest = (x, y, z) => x > 1.40 && x < 2.85 && y < 1.15 && z > 0.05 && z < 1.45;
+      const nestParts = [];
+      const meshes = [];
+      src.traverse((o) => { if (o.isMesh) meshes.push(o); });
+      for (const m of meshes) {
+        const g = m.geometry;
+        const pos = g.attributes.position;
+        const idx = g.index ? g.index.array : null;
+        const triCount = (idx ? idx.length : pos.count) / 3;
+        const keep = [], nest = [];
+        for (let t = 0; t < triCount; t++) {
+          let isNest = true;
+          for (let k = 0; k < 3; k++) {
+            const vi = idx ? idx[t * 3 + k] : t * 3 + k;
+            if (!inNest(pos.getX(vi), pos.getY(vi), pos.getZ(vi))) { isNest = false; break; }
+          }
+          (isNest ? nest : keep).push(t);
+        }
+        if (!nest.length) continue;
+        const sub = (tris) => {
+          const out = new THREE.BufferGeometry();
+          for (const name of Object.keys(g.attributes)) {
+            const a = g.attributes[name];
+            const item = a.itemSize;
+            const arr = new Float32Array(tris.length * 3 * item);
+            let w = 0;
+            for (const t of tris) {
+              for (let k = 0; k < 3; k++) {
+                const vi = idx ? idx[t * 3 + k] : t * 3 + k;
+                for (let j = 0; j < item; j++) arr[w++] = a.array[vi * item + j];
+              }
+            }
+            out.setAttribute(name, new THREE.BufferAttribute(arr, item));
+          }
+          out.computeBoundingSphere();
+          return out;
+        };
+        nestParts.push(new THREE.Mesh(sub(nest), m.material));
+        m.geometry = sub(keep);          // body keeps everything else
+      }
+
+      // ---- the creature -------------------------------------------------
+      src.traverse((o) => {
+        if (o.isMesh) {
+          if (o.material) {
+            o.material.flatShading = true;
+            o.material.roughness = 0.95;
+            o.material.metalness = 0;
+            if (o.material.color) o.material.color.multiplyScalar(0.8);
+            o.material.needsUpdate = true;
+          }
+        }
+      });
+      const root = new THREE.Group();
+      root.add(src);
+      // body centre -> group origin, and face +Z at yaw 0
+      src.position.set(-BODY.x * S, -BODY.y * S, -BODY.z * S);
+      const nestBase = new THREE.Vector3(be.home.x, zone.floorY + 0.35, be.home.z);
+      const rest = new THREE.Vector3(
+        nestBase.x + (BODY.x - NEST.x) * S,
+        zone.floorY + 0.9 + BODY.y * S,     // feet on top of the moss mound
+        nestBase.z + (BODY.z - NEST.z) * S
+      );
+      root.position.copy(rest);
+      this.scene.add(root);
+
+      // ---- the nest, parked under the Big Egg ---------------------------
+      const nestGroup = new THREE.Group();
+      for (const n of nestParts) nestGroup.add(n);
+      nestGroup.scale.setScalar(S);
+      nestGroup.position.copy(nestBase).sub(new THREE.Vector3(NEST.x * S, NEST.y * S, NEST.z * S));
+      const nestLight = new THREE.PointLight(0x9cf08a, 9, 17, 1.8);
+      nestLight.position.set(nestBase.x, nestBase.y + 2.6, nestBase.z + 0.6);
+      this.scene.add(nestLight);
+      this.scene.add(nestGroup);
+
+      be.pet = root;
+      be.petNest = nestGroup;
+      be.petNestHome = nestBase.clone();
+      be.petRest = rest.clone();
+      be.petYaw = 0;
+      be.chase = { active: false, dist: 0, lastHit: 0, gaveUpAt: 0 };
+      be.guardian.visible = false;
+      this.bramble.pet = root;
+      this.bramble.ready = true;
+    }, undefined, (err) => {
+      console.warn('[world] bramble mother failed to load; procedural guardian stays', err);
+    });
+  }
+
+  startBrambleChase(be) {
+    if (!be || !be.pet) return false;
+    if (be.chase.active) return true;
+    be.chase.active = true;
+    be.chase.lastHit = -99;
+    return true;
+  }
+
+  stopBrambleChase(be) {
+    if (!be || !be.chase) return;
+    be.chase.active = false;
+  }
+
+  _updateBramble(dt, t, playerPos) {
+    const br = this.bramble;
+    if (!br || !br.ready) return;
+    const be = br.be;
+    const pet = be.pet;
+    const ch = be.chase;
+    const leashHome = be.home;
+    const body = pet.position;
+
+    if (ch.active && playerPos) {
+      const dx = playerPos.x - body.x;
+      const dz = playerPos.z - body.z;
+      const d = Math.hypot(dx, dz);
+      ch.dist = d;
+      if (d > 0.001) {
+        const want = Math.atan2(dx, dz);
+        let diff = want - pet.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        pet.rotation.y += THREE.MathUtils.clamp(diff, -dt * 6, dt * 6);
+        if (d > CHASE.catchRadius * 0.75) {
+          const spd = ZONES[BRAMBLE_ZONE].guardianSpeed * CHASE.speedMul;
+          body.x += (dx / d) * spd * dt;
+          body.z += (dz / d) * spd * dt;
+        }
+      }
+      // never swim above the canopy or below the moss
+      body.y = THREE.MathUtils.lerp(body.y, be.petRest.y + Math.sin(t * 7) * 0.28, Math.min(1, dt * 6));
+      // she gives up once you leave the grove or she has strayed too far
+      const playerFar = Math.hypot(playerPos.x - leashHome.x, playerPos.z - leashHome.z) > CHASE.leash;
+      if (playerFar || Math.hypot(body.x - leashHome.x, body.z - leashHome.z) > CHASE.leash) {
+        ch.active = false;
+        ch.gaveUpAt = t;
+      }
+      // heavy stomping sway
+      pet.rotation.z = Math.sin(t * 8) * 0.06;
+    } else {
+      // asleep beside the nest: slow breathing + small head sway
+      const back = be.petRest;
+      body.x = THREE.MathUtils.lerp(body.x, back.x, Math.min(1, dt * 1.4));
+      body.z = THREE.MathUtils.lerp(body.z, back.z, Math.min(1, dt * 1.4));
+      body.y = THREE.MathUtils.lerp(body.y, back.y + Math.sin(t * 0.9) * 0.12, Math.min(1, dt * 2));
+      let diff = 0 - pet.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      pet.rotation.y += THREE.MathUtils.clamp(diff, -dt * 1.2, dt * 1.2);
+      pet.rotation.z = Math.sin(t * 0.9) * 0.03;
+      pet.scale.setScalar(1 + Math.sin(t * 0.9) * 0.012);
+    }
+  }
+
   _weightedRarity() {
     const total = RARITIES.reduce((s, r) => s + r.weight, 0);
     let roll = Math.random() * total;
@@ -579,11 +903,13 @@ export class World {
     this.scene.add(this.guardianGroup);
     ZONES.forEach((zone, zi) => {
       const c = siteCenter(zi);
-      const y = zone.floorY + 3.2;
+      // zone 5's egg rests inside the sculpted vine nest instead of floating
+      const y = zone.floorY + (zi === BRAMBLE_ZONE ? 2.83 : 3.2);
       const bump = zi === 4 ? 1.9 : 1.4 + zi * 0.08;
       const pos = new THREE.Vector3(c.x, y, c.z);
 
-      const mesh = makeEggMesh({ glow: 0xffd76a, color: '#ffe9a8', id: 'big' }, 3.4);
+      const eggScale = zi === BRAMBLE_ZONE ? 0.95 : 3.4;
+      const mesh = makeEggMesh({ glow: 0xffd76a, color: '#ffe9a8', id: 'big' }, eggScale);
       mesh.position.copy(pos);
       this.scene.add(mesh);
 
@@ -601,7 +927,7 @@ export class World {
 
       this.bigEggs.push({
         zone: zi, mesh, guardian, ring, home: pos.clone(),
-        radius: zi === 4 ? 7 : 6 + zi * 1.1,
+        radius: zi === 4 ? 7 : zi === BRAMBLE_ZONE ? 7.5 : 6 + zi * 1.1,
         angle: Math.random() * Math.PI * 2,
         speed: zone.guardianSpeed,
         hp: 3,
@@ -624,6 +950,11 @@ export class World {
   }
 
   _respawnBigEgg(be) {
+    if (be.pet && be.chase) {
+      be.chase.active = false;
+      be.chase.dist = 0;
+      if (this.bramble) this.bramble.provoked = false;
+    }
     be.claimed = false;
     be.mesh.visible = true;
     be.guardian.visible = true;
@@ -860,6 +1191,8 @@ export class World {
       }
     }
 
+    this._updateBramble(dt, t, playerPos);
+
     // big eggs + guardians
     for (const be of this.bigEggs) {
       if (be.claimed) {
@@ -872,6 +1205,9 @@ export class World {
       mb.userData.halo.material.opacity = 0.42 + Math.sin(t * 1.6 + be.phase) * 0.14;
       be.ring.rotation.z = t * 0.3;
       be.ring.material.opacity = 0.35 + Math.sin(t * 2) * 0.15;
+
+      // the bramble mother runs her own AI (see _updateBramble)
+      if (be.pet) { be.ring.material.opacity = 0.3; continue; }
 
       // guardian circles its egg, speeds up when aggro
       const g = be.guardian;

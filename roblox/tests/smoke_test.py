@@ -91,7 +91,7 @@ def main():
     Economy = g.MODULES["Economy"]
 
     # --------------------------------------------------------------- config data
-    check("five reef sites configured", len(list(Config.Zones.values())) == 5)
+    check("six reef sites configured", len(list(Config.Zones.values())) == 6)
     check("pool has ten tiers", len(list(Config.PoolTiers.values())) == 10)
     check("stamina caps at level 10", Config.Stamina.maxLevel == 10)
     check("suit ratings are shallow-map sized",
@@ -147,8 +147,8 @@ def main():
         elif f.Name == "BigEggs":
             bigs = len(children_of(f))
         parts += len(children_of(f))
-    check("68 eggs scattered across the reefs", eggs == 68, f"{eggs} eggs")
-    check("five big eggs placed", bigs == 5, f"{bigs} big eggs")
+    check("80 eggs scattered across the reefs", eggs == 80, f"{eggs} eggs")
+    check("six big eggs placed", bigs == 6, f"{bigs} big eggs")
     check("world sub-folders are populated", parts > 100, f"{parts} direct children")
 
     island = next((f for f in children_of(world) if f.Name == "Island"), None)
@@ -159,7 +159,7 @@ def main():
               {"HatchPad", "IslandSpawn", "SafeZone"} <= names, ", ".join(sorted(names))[:160])
 
     reefs = next((f for f in children_of(world) if f.Name == "ReefSites"), None)
-    check("five reef site folders built", reefs is not None and len(children_of(reefs)) == 5)
+    check("six reef site folders built", reefs is not None and len(children_of(reefs)) == 6)
 
     # ----------------------------------------------------------- fake player run
     Players = g.Players
@@ -208,11 +208,11 @@ def main():
 
     # every reef site resolves to itself, and open water to nil
     fns_ok = True
-    for zone_id in range(5):
+    for zone_id in range(6):
         c = Config.SiteCenter(zone_id)
         if zone_at(c.X, c.Z, -4).id != zone_id:
             fns_ok = False
-    check("all five sites resolve positionally", fns_ok)
+    check("all six sites resolve positionally", fns_ok)
 
     # balance guard: every reef floor sits inside its suit rating, so the site is
     # divable with the suit the design asks for
@@ -245,8 +245,97 @@ def main():
 
     # hazards are wired for the sites that declare them
     hazards = {z.hazard for z in Config.Zones.values()}
-    check("site hazards cover current / kelp / dark / storm",
-          {"current", "kelp", "dark", "storm"} <= hazards, ", ".join(sorted(hazards)))
+    check("site hazards cover current / kelp / dark / storm / bramble",
+          {"current", "kelp", "dark", "storm", "bramble"} <= hazards, ", ".join(sorted(hazards)))
+
+    # ------------------------------------------------ the bramble grove + chase
+    grove_zone = Config.Zones[6]
+    check("bramble hollow is the sixth site and a forest block",
+          grove_zone.name == "Bramble Hollow" and grove_zone.kind == "forest", grove_zone.name)
+    check("bramble chase config is wired",
+          Config.Bramble.zoneId == 5 and Config.Bramble.leash > 0 and Config.Bramble.damage > 0,
+          f"leash {Config.Bramble.leash}m / damage {Config.Bramble.damage}")
+    bramble = Config.GuardianNames[6]
+    check("the grove guardian is the Bramble Mother", bramble == "Bramble Mother", str(bramble))
+
+    grove_folder = None
+    for f in children_of(reefs):
+        if f.Name == "BrambleSite":
+            grove_folder = f
+    grove_names = [c.Name for c in children_of(grove_folder)] if grove_folder else []
+    for wanted in ("MossFloor", "VineNest", "BrambleTrunk", "RootArch", "SporeLamp"):
+        check(f"grove has {wanted}", wanted in grove_names, ", ".join(sorted(set(grove_names)))[:180])
+
+    # steal the grove egg through the real prompt path -> she must give chase
+    grove_big = None
+    for f in children_of(world):
+        if f.Name == "BigEggs":
+            for egg in children_of(f):
+                if egg.Name == "BigEgg_5":
+                    grove_big = egg
+    check("the grove big egg exists in the world", grove_big is not None)
+
+    bramble_model = None
+    for f in children_of(world):
+        if f.Name == "Guardians":
+            for gmodel in children_of(f):
+                if gmodel.Name == "Guardian_5":
+                    bramble_model = gmodel
+    check("the bramble stand-in is built", bramble_model is not None,
+          ", ".join(c.Name for c in children_of(bramble_model))[:120] if bramble_model else "")
+
+    def find_named(root, name, depth=4):
+        for c in children_of(root):
+            if c.Name == name:
+                return c
+            if depth > 0:
+                got = find_named(c, name, depth - 1)
+                if got is not None:
+                    return got
+        return None
+
+    if grove_big is not None:
+        prompt = find_named(grove_big, "StealPrompt")
+        stolen = False
+        try:
+            for fn in list(g.ProximityPromptService.PromptTriggered._fns.values()):
+                fn(prompt, player)
+            stolen = True
+        except Exception as exc:  # noqa: BLE001
+            check("stealing the grove egg resolves", False, str(exc)[:300])
+        check("stealing the grove egg resolves", stolen)
+        check("the grove egg leaves the world when stolen", grove_big.Parent is None)
+
+        # she must still be in the water (a parked guardian is unparented)
+        guardians = next(f for f in children_of(world) if f.Name == "Guardians")
+        still_there = any(c.Name == "Guardian_5" for c in children_of(guardians))
+        check("the bramble mother stays awake after the steal", still_there)
+
+        # park the diver in her reach and let the chase land a hit
+        body = find_named(bramble_model, "Body")
+        hull_before = player.GetAttribute(player, "Hull")
+        frames_ok = True
+        try:
+            bp = body.Position
+            hrp.Position = g.Vector3.new(bp.X + 3, bp.Y, bp.Z + 3)
+            run_frames(30, 1 / 30)
+        except Exception as exc:  # noqa: BLE001
+            frames_ok = False
+            check("chase frames run clean", False, str(exc)[:300])
+        if frames_ok:
+            check("chase frames run clean", True)
+            hull_after = player.GetAttribute(player, "Hull")
+            check("the bramble mother can rake the diver",
+                  0 < hull_after < hull_before, f"hull {hull_before} -> {hull_after}")
+
+        # fleeing the grove makes her break off and walk home
+        try:
+            c = Config.SiteCenter(5)
+            hrp.Position = g.Vector3.new(c.X * Config.STUD, -6 * Config.STUD, c.Z * Config.STUD + 40 * Config.STUD)
+            run_frames(20, 1 / 30)
+            check("chase frames survive the diver fleeing", True)
+        except Exception as exc:  # noqa: BLE001
+            check("chase frames survive the diver fleeing", False, str(exc)[:300])
 
     print()
     failed = [n for n, ok in checks if not ok]

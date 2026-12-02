@@ -59,7 +59,7 @@ async function fresh() {
     eggs: window.__eggDive.world.eggs.length,
     zones: window.__eggDive.world.bigEggs.length,
   }));
-  step('boots with WebGL + full ocean', boot.started && boot.webgl && boot.eggs >= 60 && boot.zones === 5, JSON.stringify(boot));
+  step('boots with WebGL + full ocean', boot.started && boot.webgl && boot.eggs >= 60 && boot.zones === 6, JSON.stringify(boot));
   await page.screenshot({ path: 'shots/02-hud.png' });
 
   const sim = await page.evaluate(() => {
@@ -276,6 +276,110 @@ async function fresh() {
 
   const info = await page.evaluate(() => ({ calls: window.__eggDive.renderer.info.render.calls, tris: window.__eggDive.renderer.info.render.triangles }));
   step('draw-call budget stays GPU-friendly', info.calls < 500, `${info.calls} calls / ${info.tris} tris`);
+  await page.close();
+}
+
+// ================================ SCENARIO D: the bramble hollow + her chase
+{
+  const page = await fresh();
+  await page.evaluate(() => {
+    const g = window.__eggDive;
+    g.save.staminaLevel = 10;
+    g.save.upgrades.suit = 3;
+    g.player.carried = [];
+    const be = g.world.bigEggs[5];
+    g.player.pos.set(be.home.x + 3, be.home.y + 0.4, be.home.z + 3.5);
+    g.player.vel.set(0, 0, 0);
+  });
+  // the sculpt loads from a data URI — give the loader a moment
+  await until(page, () => window.__eggDive.world.bramble?.ready, null, 25000);
+  // headless SwiftShader runs at a couple of fps, so drive the frame loop by
+  // hand: a real browser gets the same 60 Hz steps from requestAnimationFrame
+  await page.evaluate(() => {
+    window.__tick = (n) => {
+      const g = window.__eggDive;
+      for (let i = 0; i < n; i++) {
+        g.now += 1 / 60;
+        g.world.update(1 / 60, g.camera, g.player.pos, g.now);
+        g.brambleChase(1 / 60);
+      }
+    };
+  });
+
+  const home = await page.evaluate(() => {
+    const g = window.__eggDive;
+    const be = g.world.bigEggs[5];
+    const nest = be.petNestHome.clone();
+    return {
+      ready: !!g.world.bramble.ready, pet: !!be.pet, nest: !!be.petNest,
+      zone: g.player.zone.name, site: g.player.inSite,
+      petTris: (() => { let t = 0; be.pet.traverse((o) => { if (o.isMesh) { const gg = o.geometry; t += (gg.index ? gg.index.count : gg.attributes.position.count) / 3; } }); return Math.round(t); })(),
+      petGap: +be.pet.position.distanceTo(be.home).toFixed(2),
+      nestGap: +Math.hypot(nest.x - be.home.x, nest.z - be.home.z).toFixed(2),
+      idle: !be.chase.active, guardianHidden: !be.guardian.visible,
+    };
+  });
+  step('Bramble Hollow hosts the sculpted guardian', home.ready && home.pet && home.zone === 'Bramble Hollow' && home.site, JSON.stringify(home));
+  step('the sculpt is high-poly but not exploded', home.petTris > 5000 && home.petTris < 20000, `${home.petTris} tris`);
+  step('the nest sits under the Big Egg, she sits beside it', home.nestGap < 1.2 && home.petGap > 2 && home.petGap < 8, JSON.stringify({ nest: home.nestGap, pet: home.petGap }));
+  step('she idles until robbed', home.idle && home.guardianHidden);
+
+  // steal the nest egg -> she wakes up
+  const steal = await page.evaluate(() => {
+    const g = window.__eggDive;
+    const be = g.world.bigEggs[5];
+    g.claimBigEgg(be);
+    window.__tick(2);                  // first frames so the HUD reacts
+    const toasts = [...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' | ');
+    return {
+      carried: g.player.carried.length, big: !!g.player.carried[0]?.big,
+      provoked: !!g.world.bramble.provoked, chasing: be.chase.active,
+      banner: document.getElementById('chaseBanner').className,
+      toast: toasts,
+      d0: +be.pet.position.distanceTo(g.player.pos).toFixed(2),
+    };
+  });
+  step('stealing the nest egg wakes her up', steal.carried === 1 && steal.big && steal.provoked && steal.chasing, JSON.stringify(steal));
+  step('chase banner + warning toast fire', /show/.test(steal.banner) && /Bramble Mother is awake/i.test(steal.toast), steal.banner);
+
+  // she closes the gap, then lands a hit
+  const closing = await page.evaluate(() => {
+    const g = window.__eggDive;
+    const be = g.world.bigEggs[5];
+    window.__tick(75);                 // 1.25 s of chase
+    return { d: +be.pet.position.distanceTo(g.player.pos).toFixed(2), active: be.chase.active };
+  });
+  step('she actively runs the diver down', !!closing && closing.d < steal.d0, JSON.stringify({ from: steal.d0, to: closing && closing.d }));
+  const bitten = await page.evaluate(() => {
+    const g = window.__eggDive;
+    window.__tick(60);                 // stand still in reach: she rakes you
+    return { hull: +g.player.hull.toFixed(1), hurt: +g.player.hurtFlash.toFixed(2) };
+  });
+  step('she can catch and rake the diver', !!bitten && bitten.hull > 0, JSON.stringify(bitten));
+
+  // run for open water: she breaks off and goes home
+  const gaveUp = await page.evaluate(() => {
+    const g = window.__eggDive;
+    const be = g.world.bigEggs[5];
+    g.player.pos.set(be.home.x, -3, be.home.z + 70);
+    window.__tick(60);
+    window.__tick(120);                // and she walks back to the nest
+    return !be.chase.active && be.chase.gaveUpAt > 0 && be.pet.position.distanceTo(be.petRest) < 3;
+  });
+  const homecoming = await page.evaluate(() => {
+    const g = window.__eggDive;
+    const be = g.world.bigEggs[5];
+    return { active: be.chase.active, gap: +be.pet.position.distanceTo(be.petRest).toFixed(2) };
+  });
+  step('she gives up once you are clear of the grove', !!gaveUp && !homecoming.active, JSON.stringify(homecoming));
+
+  // after the cooldown the grove resets so the egg can be stolen again
+  const reset = await page.evaluate(() => {
+    const g = window.__eggDive;
+    g.world._respawnBigEgg(g.world.bigEggs[5]);
+    return { claimed: g.world.bigEggs[5].claimed, provoked: !!g.world.bramble.provoked, visible: g.world.bigEggs[5].mesh.visible };
+  });
+  step('the grove resets with the egg', !reset.claimed && !reset.provoked && reset.visible, JSON.stringify(reset));
   await page.close();
 }
 

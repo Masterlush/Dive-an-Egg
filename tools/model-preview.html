@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8"><title>model preview</title>
+<style>html,body{margin:0;height:100%;background:#0a1622;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">
+{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const params = new URLSearchParams(location.search);
+const url = params.get('m') || '/assets/bramble-mother.glb';
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a1622);
+const camera = new THREE.PerspectiveCamera(35, innerWidth/innerHeight, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x223344, 2.2));
+const dir = new THREE.DirectionalLight(0xffffff, 2.0); dir.position.set(4, 8, 6); scene.add(dir);
+const grid = new THREE.GridHelper(10, 10, 0x2a4a5e, 0x16303f); scene.add(grid);
+new GLTFLoader().load(url, (g) => {
+  const root = g.scene;
+  scene.add(root);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  window.__modelInfo = {
+    size: { x: +size.x.toFixed(2), y: +size.y.toFixed(2), z: +size.z.toFixed(2) },
+    center: { x: +center.x.toFixed(2), y: +center.y.toFixed(2), z: +center.z.toFixed(2) },
+    min: box.min.toArray().map((v) => +v.toFixed(2)),
+    max: box.max.toArray().map((v) => +v.toFixed(2)),
+    meshes: 0, tris: 0, materials: [],
+  };
+  root.traverse((o) => {
+    if (o.isMesh) {
+      o.geometry.computeBoundingBox();
+      const bb = o.geometry.boundingBox;
+      const sz = bb.getSize(new THREE.Vector3());
+      const ct = bb.getCenter(new THREE.Vector3());
+      window.__modelInfo.parts = window.__modelInfo.parts || [];
+      window.__modelInfo.parts.push({
+        mat: o.material.name, verts: o.geometry.attributes.position.count,
+        size: [+sz.x.toFixed(2), +sz.y.toFixed(2), +sz.z.toFixed(2)],
+        center: [+ct.x.toFixed(2), +ct.y.toFixed(2), +ct.z.toFixed(2)],
+      });
+      window.__modelInfo.meshes++;
+      const idx = o.geometry.index;
+      window.__modelInfo.tris += (idx ? idx.count : o.geometry.attributes.position.count) / 3;
+      window.__modelInfo.materials.push(o.material.name || '?');
+    }
+  });
+  window.__shot = (az, el, dist) => {
+    const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180;
+    camera.position.set(center.x + Math.cos(a) * Math.cos(e) * dist, center.y + Math.sin(e) * dist, center.z + Math.sin(a) * Math.cos(e) * dist);
+    camera.lookAt(center);
+    renderer.render(scene, camera);
+  };
+  window.__shot(35, 12, Math.max(size.x, size.y, size.z) * 2.1);
+  window.__ready = true;
+}, undefined, (e) => { window.__error = String(e); });
+</script>

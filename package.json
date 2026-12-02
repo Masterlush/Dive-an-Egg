@@ -16,6 +16,7 @@
     "build:roblox": "cd roblox && python3 build_place.py"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
     "esbuild": "^0.28.2",
     "playwright": "^1.65.2",
     "three": "^0.187.0"

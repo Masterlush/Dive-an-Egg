@@ -38,7 +38,86 @@ function SharedUtil.FishForZone(zoneId)
 	if #pool == 0 then
 		pool = { Config.Fish[1] }
 	end
-	return SharedUtil.Pick(pool)
+	-- the Bramble Mother -------------------------------------------------------
+-- Roblox cannot ship the sculpted GLB as source, so this is the procedural
+-- stand-in: the same silhouette (low slung beast, four legs, sweeping black
+-- vine tail) in the sculpt's mossy palette. Swap it for a MeshPart uploaded
+-- from assets/bramble-mother.glb if you own the mesh.
+function SharedUtil.MakeBrambleMother(zone)
+	local model = Instance.new("Model")
+	model.Name = "Guardian_" .. zone.id
+
+	local function piece(name, size, cframe, color, material, shape)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = cframe
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		if shape then p.Shape = shape end
+		p.Parent = model
+		return p
+	end
+
+	local moss = Color3.fromRGB(150, 196, 148)
+	local bark = Color3.fromRGB(120, 96, 62)
+	local vine = Color3.fromRGB(28, 26, 16)
+	local leaf = Color3.fromRGB(126, 168, 74)
+
+	-- body sits at the model origin; +Z is her nose (same as the sculpt)
+	local body = piece("Body", Vector3.new(9, 8, 13), CFrame.new(0, 0, 0), moss, Enum.Material.Slate, Enum.PartType.Ball)
+	piece("Mane", Vector3.new(9.5, 3, 6), CFrame.new(0, 3.4, 1.5), leaf, Enum.Material.Grass)
+	piece("Head", Vector3.new(6, 5.5, 6.5), CFrame.new(0, -0.5, 7.5), moss, Enum.Material.Slate, Enum.PartType.Ball)
+	piece("Snout", Vector3.new(3.4, 3, 3), CFrame.new(0, -1.6, 10.4), Color3.fromRGB(168, 208, 168), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	piece("Jaw", Vector3.new(3.6, 1.1, 2.6), CFrame.new(0, -3.3, 10.2), Color3.fromRGB(196, 92, 108))
+
+	for _, side in ipairs({ -1, 1 }) do
+		piece("Eye", Vector3.new(1.1, 1.1, 1.1), CFrame.new(2.1 * side, 0.6, 9.6), Color3.fromRGB(255, 246, 196), Enum.Material.Neon, Enum.PartType.Ball)
+		piece("Tusk", Vector3.new(0.6, 3.2, 0.6), CFrame.new(1.6 * side, -1.8, 11.2) * CFrame.Angles(math.rad(20), 0, math.rad(-14 * side)), Color3.fromRGB(238, 232, 208))
+		for _, fz in ipairs({ 4.5, -3.5 }) do
+			piece("Leg", Vector3.new(2.6, 7, 2.6), CFrame.new(3.4 * side, -5.4, fz), bark, Enum.Material.Slate, Enum.PartType.Cylinder)
+			piece("Paw", Vector3.new(3, 1.4, 3.6), CFrame.new(3.4 * side, -8.4, fz + 0.4), Color3.fromRGB(226, 220, 198))
+		end
+	end
+
+	-- the black vine tail sweeping up and back (-Z)
+	for i = 1, 5 do
+		local reach = 3 + i * 2.6
+		local lift = 1.2 + i * 1.5
+		piece("Vine", Vector3.new(0.7, 0.7, 5.4), CFrame.new(0, lift, -6 - reach * 0.5) * CFrame.Angles(math.rad(-26), 0, 0), vine)
+	end
+	piece("VineCrown", Vector3.new(2.4, 2.4, 2.4), CFrame.new(0, 10, -14), leaf, Enum.Material.Neon, Enum.PartType.Ball)
+
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(156, 240, 138)
+	light.Range = 44
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Parent = body
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "NameTag"
+	billboard.Size = UDim2.fromOffset(260, 34)
+	billboard.StudsOffset = Vector3.new(0, 9, 0)
+	billboard.MaxDistance = 160
+	billboard.Parent = body
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = 20
+	label.TextColor3 = Color3.fromRGB(198, 240, 176)
+	label.TextStrokeTransparency = 0.3
+	label.Text = "Bramble Mother"
+	label.Parent = billboard
+
+	return model, body
+end
+
+return SharedUtil.Pick(pool)
 end
 
 function SharedUtil.Round(n)
@@ -221,6 +300,85 @@ function SharedUtil.MakeGuardian(zone)
 	label.TextColor3 = col
 	label.TextStrokeTransparency = 0.3
 	label.Text = Config.GuardianNames[zone.id + 1] or "Guardian"
+	label.Parent = billboard
+
+	return model, body
+end
+
+-- the Bramble Mother -------------------------------------------------------
+-- Roblox cannot ship the sculpted GLB as source, so this is the procedural
+-- stand-in: the same silhouette (low slung beast, four legs, sweeping black
+-- vine tail) in the sculpt's mossy palette. Swap it for a MeshPart uploaded
+-- from assets/bramble-mother.glb if you own the mesh.
+function SharedUtil.MakeBrambleMother(zone)
+	local model = Instance.new("Model")
+	model.Name = "Guardian_" .. zone.id
+
+	local function piece(name, size, cframe, color, material, shape)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = cframe
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		if shape then p.Shape = shape end
+		p.Parent = model
+		return p
+	end
+
+	local moss = Color3.fromRGB(150, 196, 148)
+	local bark = Color3.fromRGB(120, 96, 62)
+	local vine = Color3.fromRGB(28, 26, 16)
+	local leaf = Color3.fromRGB(126, 168, 74)
+
+	-- body sits at the model origin; +Z is her nose (same as the sculpt)
+	local body = piece("Body", Vector3.new(9, 8, 13), CFrame.new(0, 0, 0), moss, Enum.Material.Slate, Enum.PartType.Ball)
+	piece("Mane", Vector3.new(9.5, 3, 6), CFrame.new(0, 3.4, 1.5), leaf, Enum.Material.Grass)
+	piece("Head", Vector3.new(6, 5.5, 6.5), CFrame.new(0, -0.5, 7.5), moss, Enum.Material.Slate, Enum.PartType.Ball)
+	piece("Snout", Vector3.new(3.4, 3, 3), CFrame.new(0, -1.6, 10.4), Color3.fromRGB(168, 208, 168), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	piece("Jaw", Vector3.new(3.6, 1.1, 2.6), CFrame.new(0, -3.3, 10.2), Color3.fromRGB(196, 92, 108))
+
+	for _, side in ipairs({ -1, 1 }) do
+		piece("Eye", Vector3.new(1.1, 1.1, 1.1), CFrame.new(2.1 * side, 0.6, 9.6), Color3.fromRGB(255, 246, 196), Enum.Material.Neon, Enum.PartType.Ball)
+		piece("Tusk", Vector3.new(0.6, 3.2, 0.6), CFrame.new(1.6 * side, -1.8, 11.2) * CFrame.Angles(math.rad(20), 0, math.rad(-14 * side)), Color3.fromRGB(238, 232, 208))
+		for _, fz in ipairs({ 4.5, -3.5 }) do
+			piece("Leg", Vector3.new(2.6, 7, 2.6), CFrame.new(3.4 * side, -5.4, fz), bark, Enum.Material.Slate, Enum.PartType.Cylinder)
+			piece("Paw", Vector3.new(3, 1.4, 3.6), CFrame.new(3.4 * side, -8.4, fz + 0.4), Color3.fromRGB(226, 220, 198))
+		end
+	end
+
+	-- the black vine tail sweeping up and back (-Z)
+	for i = 1, 5 do
+		local reach = 3 + i * 2.6
+		local lift = 1.2 + i * 1.5
+		piece("Vine", Vector3.new(0.7, 0.7, 5.4), CFrame.new(0, lift, -6 - reach * 0.5) * CFrame.Angles(math.rad(-26), 0, 0), vine)
+	end
+	piece("VineCrown", Vector3.new(2.4, 2.4, 2.4), CFrame.new(0, 10, -14), leaf, Enum.Material.Neon, Enum.PartType.Ball)
+
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(156, 240, 138)
+	light.Range = 44
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Parent = body
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "NameTag"
+	billboard.Size = UDim2.fromOffset(260, 34)
+	billboard.StudsOffset = Vector3.new(0, 9, 0)
+	billboard.MaxDistance = 160
+	billboard.Parent = body
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = 20
+	label.TextColor3 = Color3.fromRGB(198, 240, 176)
+	label.TextStrokeTransparency = 0.3
+	label.Text = "Bramble Mother"
 	label.Parent = billboard
 
 	return model, body

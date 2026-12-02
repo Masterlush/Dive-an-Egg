@@ -51,6 +51,17 @@ export const ZONES = [
     eggMul: 6.0, pressure: 0, suit: 3, staminaReq: 10, guardianSpeed: 5.6, count: 10,
     hazard: 'storm', hazardPower: 0.55, intro: 'The legendary vault site: storms, elites, and the best eggs in the sea.',
   },
+  // The bramble block: one grove of twisted thorns sitting between the
+  // Twilight and Midnight sites. Its Big Egg lives in a vine nest and the
+  // Bramble Mother herself naps beside it — steal it and she hunts you down.
+  {
+    id: 5, name: 'Bramble Hollow', short: 'Bramble', kind: 'forest',
+    top: -90, bottom: -4, floorY: -12.5, depthLabel: '4-12m bramble',
+    color: 0x2f7d4a, fogColor: 0x0f2d1e, ambient: 0x6fb073,
+    eggMul: 3.0, pressure: 0, suit: 1, staminaReq: 3, guardianSpeed: 4.6, count: 12,
+    hazard: 'bramble', hazardPower: 0.5,
+    intro: 'A drowned bramble grove. The nest is guarded — steal the egg and she will chase you.',
+  },
 ];
 
 export function zoneAtDepth(y) {
@@ -103,6 +114,9 @@ export const SPECIES = [
   { id: 'abysslurker', name: 'Abyss Lurker', zones: [3, 4],     body: 0x2f2a66, fin: 0x6b5bd6, shape: 'long'   },
   { id: 'goldeggkoi',  name: 'Golden Egg Koi', zones: [4],      body: 0xffd34e, fin: 0xff9f1c, shape: 'round'  },
   { id: 'vaultwyrm',   name: 'Vault Wyrm',   zones: [4],        body: 0xf1c40f, fin: 0x9a6b0a, shape: 'long'   },
+  { id: 'bramblefin',  name: 'Bramblefin',   zones: [5],        body: 0x7fbf5f, fin: 0x3f7a34, shape: 'round'  },
+  { id: 'thornjaw',    name: 'Thornjaw',     zones: [5],        body: 0x9acb6a, fin: 0x5d8f3c, shape: 'long'   },
+  { id: 'nestkeeper',  name: 'Nest Keeper',  zones: [5, 2],     body: 0xc0d98a, fin: 0x7a9a4d, shape: 'flat'   },
 ];
 
 export function speciesForZone(zoneId) {
@@ -113,7 +127,24 @@ export function speciesForZone(zoneId) {
 // Big-egg guardians are named per zone for flavour.
 export const GUARDIANS = [
   'Reef Warden', 'Twilight Maw', 'Trench Widow', 'Abyss Sovereign', 'Vault Keeper',
+  'Bramble Mother',
 ];
+
+// The Bramble Mother is the one guardian that is a real sculpted creature and
+// that hunts you after the theft instead of circling its egg.
+export const BRAMBLE_ZONE = 5;
+// The Bramble Mother sculpt. `build.mjs` swaps this for an inlined data URI so
+// egg-dive.html stays a single file; served dev builds just fetch the GLB.
+export const BRAMBLE_MODEL = (typeof globalThis !== 'undefined' && globalThis.__BRAMBLE_GLB__)
+  || '../assets/bramble-mother.glb';
+
+export const CHASE = {
+  leash: 34,        // metres from the nest before she gives up
+  catchRadius: 3.2, // she has you
+  speedMul: 1.12,   // x site guardianSpeed
+  damage: 12,
+  cooldown: 420,    // seconds before she can be provoked again by the same dive
+};
 
 // Upgrade definitions. Value at level L is base + step * L.
 export const UPGRADES = {
@@ -156,7 +187,7 @@ export const AIR_DRAIN = { base: 1, zone: 0.14 }; // oxygen/s multiplier per zon
 // ---------------------------------------------------------------------------
 // Each ocean biome sits on its own compass bearing around the hub, so the map
 // reads like a biome map: leave the base, follow the buoys, dive the site.
-export const ZONE_ANGLES = [0.95, 2.2, 3.45, 4.7, 5.95];
+export const ZONE_ANGLES = [0.95, 2.2, 3.45, 4.7, 5.95, 1.575];
 
 // Current Pool tiers 1..10 — the swim-treadmill. Higher tiers train stamina
 // faster and look fancier (Steal an Egg's engine, underwater edition).

@@ -61,7 +61,7 @@ Config.Ocean = {
 }
 
 -- ---------------------------------------------------------------- zones
--- Five reef sites out on the ring, all shallow bowls. `staminaReq` gates entry
+-- Six reef sites out on the ring, all shallow bowls. `staminaReq` gates entry
 -- (the dive-treadmill stat), `suit` is the pressure-suit tier each floor needs.
 -- angle is the compass angle of the site on the ring (same as the browser).
 Config.Zones = {
@@ -70,6 +70,7 @@ Config.Zones = {
 		floorY = -8.5, depthLabel = "3-8m reef", color = Color3.fromRGB(43, 179, 201),
 		fogColor = Color3.fromRGB(47, 169, 196), ambient = Color3.fromRGB(159, 232, 239),
 		eggMul = 1.0, suit = 0, staminaReq = 0, guardianSpeed = 3.2, count = 16,
+		guardianColor = Color3.fromRGB(94, 226, 240),
 		hazard = "none", hazardPower = 0,
 		intro = "Easy pickings — learn to swim, grab and climb back out.",
 	},
@@ -78,6 +79,7 @@ Config.Zones = {
 		floorY = -11.5, depthLabel = "4-11m reef", color = Color3.fromRGB(26, 127, 159),
 		fogColor = Color3.fromRGB(29, 111, 146), ambient = Color3.fromRGB(95, 184, 204),
 		eggMul = 1.6, suit = 0, staminaReq = 2, guardianSpeed = 3.8, count = 15,
+		guardianColor = Color3.fromRGB(72, 178, 210),
 		hazard = "current", hazardPower = 3.2,
 		intro = "Warm coral reef — a steady current drags you off the eggs.",
 	},
@@ -86,6 +88,7 @@ Config.Zones = {
 		floorY = -14.5, depthLabel = "5-14m kelp", color = Color3.fromRGB(16, 87, 127),
 		fogColor = Color3.fromRGB(20, 73, 107), ambient = Color3.fromRGB(63, 143, 179),
 		eggMul = 2.5, suit = 1, staminaReq = 4, guardianSpeed = 4.4, count = 14,
+		guardianColor = Color3.fromRGB(58, 138, 172),
 		hazard = "kelp", hazardPower = 0.4,
 		intro = "A dark kelp forest that tangles and slows your swim.",
 	},
@@ -94,6 +97,7 @@ Config.Zones = {
 		floorY = -17.5, depthLabel = "6-17m rift", color = Color3.fromRGB(38, 32, 92),
 		fogColor = Color3.fromRGB(33, 27, 82), ambient = Color3.fromRGB(111, 95, 208),
 		eggMul = 4.0, suit = 2, staminaReq = 7, guardianSpeed = 5.0, count = 13,
+		guardianColor = Color3.fromRGB(140, 120, 236),
 		hazard = "dark", hazardPower = 0.35,
 		intro = "Pitch-dark water — your glow lure barely cuts it. Rare eggs.",
 	},
@@ -102,9 +106,36 @@ Config.Zones = {
 		floorY = -21, depthLabel = "8-21m vault", color = Color3.fromRGB(58, 28, 74),
 		fogColor = Color3.fromRGB(44, 20, 64), ambient = Color3.fromRGB(199, 162, 74),
 		eggMul = 6.0, suit = 3, staminaReq = 10, guardianSpeed = 5.6, count = 10,
+		guardianColor = Color3.fromRGB(236, 198, 96),
 		hazard = "storm", hazardPower = 0.55,
 		intro = "The legendary vault site: storms, elites and the best eggs in the sea.",
 	},
+	-- The bramble block: one grove of twisted thorns between Twilight and
+	-- Midnight. Its Big Egg sits in a vine nest and the Bramble Mother sleeps
+	-- beside it — steal the egg and she hunts you down (see Config.Bramble).
+	{
+		id = 5, name = "Bramble Hollow", short = "Bramble", angle = 1.575, kind = "forest",
+		floorY = -12.5, depthLabel = "4-12m bramble", color = Color3.fromRGB(47, 125, 74),
+		fogColor = Color3.fromRGB(15, 45, 30), ambient = Color3.fromRGB(111, 176, 115),
+		eggMul = 3.0, suit = 1, staminaReq = 3, guardianSpeed = 4.6, count = 12,
+		guardianColor = Color3.fromRGB(150, 214, 130),
+		hazard = "bramble", hazardPower = 0.5,
+		intro = "A drowned bramble grove. The nest is guarded — steal the egg and she will chase you.",
+	},
+}
+
+-- The Bramble Mother never orbits her egg: once it is stolen she runs the
+-- diver down, hits on contact and gives up when the diver leaves the grove.
+-- (The browser build uses the sculpted GLB; Roblox gets the procedural stand-in
+-- from SharedUtil.MakeBrambleMother because meshes cannot be shipped in source.)
+Config.Bramble = {
+	zoneId = 5,
+	leash = 34,          -- metres from the nest before she breaks off
+	catchRadius = 3.2,   -- metres: she has you
+	speedMul = 1.12,
+	damage = 12,
+	cooldown = 420,
+	hitDelay = 1.4,
 }
 
 function Config.SiteCenter(zoneId)
@@ -169,10 +200,13 @@ Config.Fish = {
 	{ id = "voidray", name = "Void Ray", zones = { 3 }, body = Color3.fromRGB(107, 91, 214), fin = Color3.fromRGB(67, 53, 158), shape = "flat" },
 	{ id = "abysslurker", name = "Abyss Lurker", zones = { 3, 4 }, body = Color3.fromRGB(47, 42, 102), fin = Color3.fromRGB(107, 91, 214), shape = "long" },
 	{ id = "goldeggkoi", name = "Golden Egg Koi", zones = { 4 }, body = Color3.fromRGB(255, 211, 78), fin = Color3.fromRGB(255, 159, 28), shape = "round" },
+	{ id = "bramblefin", name = "Bramblefin", zones = { 5 }, body = Color3.fromRGB(127, 191, 95), fin = Color3.fromRGB(63, 122, 52), shape = "round" },
+	{ id = "thornjaw", name = "Thornjaw", zones = { 5 }, body = Color3.fromRGB(154, 203, 106), fin = Color3.fromRGB(93, 143, 60), shape = "long" },
+	{ id = "nestkeeper", name = "Nest Keeper", zones = { 5, 2 }, body = Color3.fromRGB(192, 217, 138), fin = Color3.fromRGB(122, 154, 77), shape = "flat" },
 	{ id = "vaultwyrm", name = "Vault Wyrm", zones = { 4 }, body = Color3.fromRGB(241, 196, 15), fin = Color3.fromRGB(154, 107, 10), shape = "long" },
 }
 
-Config.GuardianNames = { "Reef Warden", "Twilight Maw", "Trench Widow", "Abyss Sovereign", "Vault Keeper" }
+Config.GuardianNames = { "Reef Warden", "Twilight Maw", "Trench Widow", "Abyss Sovereign", "Vault Keeper", "Bramble Mother" }
 
 -- ---------------------------------------------------------------- upgrades
 Config.Upgrades = {
@@ -328,7 +362,86 @@ function SharedUtil.FishForZone(zoneId)
 	if #pool == 0 then
 		pool = { Config.Fish[1] }
 	end
-	return SharedUtil.Pick(pool)
+	-- the Bramble Mother -------------------------------------------------------
+-- Roblox cannot ship the sculpted GLB as source, so this is the procedural
+-- stand-in: the same silhouette (low slung beast, four legs, sweeping black
+-- vine tail) in the sculpt's mossy palette. Swap it for a MeshPart uploaded
+-- from assets/bramble-mother.glb if you own the mesh.
+function SharedUtil.MakeBrambleMother(zone)
+	local model = Instance.new("Model")
+	model.Name = "Guardian_" .. zone.id
+
+	local function piece(name, size, cframe, color, material, shape)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = cframe
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		if shape then p.Shape = shape end
+		p.Parent = model
+		return p
+	end
+
+	local moss = Color3.fromRGB(150, 196, 148)
+	local bark = Color3.fromRGB(120, 96, 62)
+	local vine = Color3.fromRGB(28, 26, 16)
+	local leaf = Color3.fromRGB(126, 168, 74)
+
+	-- body sits at the model origin; +Z is her nose (same as the sculpt)
+	local body = piece("Body", Vector3.new(9, 8, 13), CFrame.new(0, 0, 0), moss, Enum.Material.Slate, Enum.PartType.Ball)
+	piece("Mane", Vector3.new(9.5, 3, 6), CFrame.new(0, 3.4, 1.5), leaf, Enum.Material.Grass)
+	piece("Head", Vector3.new(6, 5.5, 6.5), CFrame.new(0, -0.5, 7.5), moss, Enum.Material.Slate, Enum.PartType.Ball)
+	piece("Snout", Vector3.new(3.4, 3, 3), CFrame.new(0, -1.6, 10.4), Color3.fromRGB(168, 208, 168), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	piece("Jaw", Vector3.new(3.6, 1.1, 2.6), CFrame.new(0, -3.3, 10.2), Color3.fromRGB(196, 92, 108))
+
+	for _, side in ipairs({ -1, 1 }) do
+		piece("Eye", Vector3.new(1.1, 1.1, 1.1), CFrame.new(2.1 * side, 0.6, 9.6), Color3.fromRGB(255, 246, 196), Enum.Material.Neon, Enum.PartType.Ball)
+		piece("Tusk", Vector3.new(0.6, 3.2, 0.6), CFrame.new(1.6 * side, -1.8, 11.2) * CFrame.Angles(math.rad(20), 0, math.rad(-14 * side)), Color3.fromRGB(238, 232, 208))
+		for _, fz in ipairs({ 4.5, -3.5 }) do
+			piece("Leg", Vector3.new(2.6, 7, 2.6), CFrame.new(3.4 * side, -5.4, fz), bark, Enum.Material.Slate, Enum.PartType.Cylinder)
+			piece("Paw", Vector3.new(3, 1.4, 3.6), CFrame.new(3.4 * side, -8.4, fz + 0.4), Color3.fromRGB(226, 220, 198))
+		end
+	end
+
+	-- the black vine tail sweeping up and back (-Z)
+	for i = 1, 5 do
+		local reach = 3 + i * 2.6
+		local lift = 1.2 + i * 1.5
+		piece("Vine", Vector3.new(0.7, 0.7, 5.4), CFrame.new(0, lift, -6 - reach * 0.5) * CFrame.Angles(math.rad(-26), 0, 0), vine)
+	end
+	piece("VineCrown", Vector3.new(2.4, 2.4, 2.4), CFrame.new(0, 10, -14), leaf, Enum.Material.Neon, Enum.PartType.Ball)
+
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(156, 240, 138)
+	light.Range = 44
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Parent = body
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "NameTag"
+	billboard.Size = UDim2.fromOffset(260, 34)
+	billboard.StudsOffset = Vector3.new(0, 9, 0)
+	billboard.MaxDistance = 160
+	billboard.Parent = body
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = 20
+	label.TextColor3 = Color3.fromRGB(198, 240, 176)
+	label.TextStrokeTransparency = 0.3
+	label.Text = "Bramble Mother"
+	label.Parent = billboard
+
+	return model, body
+end
+
+return SharedUtil.Pick(pool)
 end
 
 function SharedUtil.Round(n)
@@ -511,6 +624,85 @@ function SharedUtil.MakeGuardian(zone)
 	label.TextColor3 = col
 	label.TextStrokeTransparency = 0.3
 	label.Text = Config.GuardianNames[zone.id + 1] or "Guardian"
+	label.Parent = billboard
+
+	return model, body
+end
+
+-- the Bramble Mother -------------------------------------------------------
+-- Roblox cannot ship the sculpted GLB as source, so this is the procedural
+-- stand-in: the same silhouette (low slung beast, four legs, sweeping black
+-- vine tail) in the sculpt's mossy palette. Swap it for a MeshPart uploaded
+-- from assets/bramble-mother.glb if you own the mesh.
+function SharedUtil.MakeBrambleMother(zone)
+	local model = Instance.new("Model")
+	model.Name = "Guardian_" .. zone.id
+
+	local function piece(name, size, cframe, color, material, shape)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = cframe
+		p.Color = color
+		p.Material = material or Enum.Material.SmoothPlastic
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		if shape then p.Shape = shape end
+		p.Parent = model
+		return p
+	end
+
+	local moss = Color3.fromRGB(150, 196, 148)
+	local bark = Color3.fromRGB(120, 96, 62)
+	local vine = Color3.fromRGB(28, 26, 16)
+	local leaf = Color3.fromRGB(126, 168, 74)
+
+	-- body sits at the model origin; +Z is her nose (same as the sculpt)
+	local body = piece("Body", Vector3.new(9, 8, 13), CFrame.new(0, 0, 0), moss, Enum.Material.Slate, Enum.PartType.Ball)
+	piece("Mane", Vector3.new(9.5, 3, 6), CFrame.new(0, 3.4, 1.5), leaf, Enum.Material.Grass)
+	piece("Head", Vector3.new(6, 5.5, 6.5), CFrame.new(0, -0.5, 7.5), moss, Enum.Material.Slate, Enum.PartType.Ball)
+	piece("Snout", Vector3.new(3.4, 3, 3), CFrame.new(0, -1.6, 10.4), Color3.fromRGB(168, 208, 168), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	piece("Jaw", Vector3.new(3.6, 1.1, 2.6), CFrame.new(0, -3.3, 10.2), Color3.fromRGB(196, 92, 108))
+
+	for _, side in ipairs({ -1, 1 }) do
+		piece("Eye", Vector3.new(1.1, 1.1, 1.1), CFrame.new(2.1 * side, 0.6, 9.6), Color3.fromRGB(255, 246, 196), Enum.Material.Neon, Enum.PartType.Ball)
+		piece("Tusk", Vector3.new(0.6, 3.2, 0.6), CFrame.new(1.6 * side, -1.8, 11.2) * CFrame.Angles(math.rad(20), 0, math.rad(-14 * side)), Color3.fromRGB(238, 232, 208))
+		for _, fz in ipairs({ 4.5, -3.5 }) do
+			piece("Leg", Vector3.new(2.6, 7, 2.6), CFrame.new(3.4 * side, -5.4, fz), bark, Enum.Material.Slate, Enum.PartType.Cylinder)
+			piece("Paw", Vector3.new(3, 1.4, 3.6), CFrame.new(3.4 * side, -8.4, fz + 0.4), Color3.fromRGB(226, 220, 198))
+		end
+	end
+
+	-- the black vine tail sweeping up and back (-Z)
+	for i = 1, 5 do
+		local reach = 3 + i * 2.6
+		local lift = 1.2 + i * 1.5
+		piece("Vine", Vector3.new(0.7, 0.7, 5.4), CFrame.new(0, lift, -6 - reach * 0.5) * CFrame.Angles(math.rad(-26), 0, 0), vine)
+	end
+	piece("VineCrown", Vector3.new(2.4, 2.4, 2.4), CFrame.new(0, 10, -14), leaf, Enum.Material.Neon, Enum.PartType.Ball)
+
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(156, 240, 138)
+	light.Range = 44
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Parent = body
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "NameTag"
+	billboard.Size = UDim2.fromOffset(260, 34)
+	billboard.StudsOffset = Vector3.new(0, 9, 0)
+	billboard.MaxDistance = 160
+	billboard.Parent = body
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.GothamBlack
+	label.TextSize = 20
+	label.TextColor3 = Color3.fromRGB(198, 240, 176)
+	label.TextStrokeTransparency = 0.3
+	label.Text = "Bramble Mother"
 	label.Parent = billboard
 
 	return model, body
@@ -913,6 +1105,17 @@ local eggList = {}     -- { model, body, rarity, zone, active, respawnAt, home }
 local staminaZone = nil
 local bigEggs = {}     -- { model, body, guardianModel, guardianBody, zone, home, radius, angle, claimed, respawnAt, attacked }
 
+-- the grove's egg record (nil when it has been stolen and is respawning)
+local function brambleOf(zone)
+	for _, big in ipairs(bigEggs) do
+		if big.zone.id == zone.id then
+			return big
+		end
+	end
+	return nil
+end
+
+
 local function spawnEggModel(rarity, zone, position)
 	local model, body = SharedUtil.MakeEgg(rarity, 1)
 	body.Position = position
@@ -1251,6 +1454,123 @@ local function buildIsland()
 	return island
 end
 
+-- The one forest block: a drowned bramble grove rather than a reef bowl.
+-- Trunks, thorns, a root arch and a vine nest around the Big Egg.
+local function buildBrambleGrove(zone, center, floorY, siteFolder)
+	local M = Config.STUD
+	local moss = Color3.fromRGB(43, 90, 52)
+	local bark = Color3.fromRGB(60, 44, 31)
+	local thorn = Color3.fromRGB(143, 174, 78)
+	local half = Config.Ocean.SiteHalf * M
+
+	-- mossy floor swallowing the sand bowl
+	local floorPart = part({
+		Name = "MossFloor", Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(2.4, 22 * M, 22 * M),
+		CFrame = CFrame.new(center.X, floorY - 0.6, center.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = moss, Material = Enum.Material.Grass, CanCollide = true,
+	})
+	floorPart.Parent = siteFolder
+	local mound = part({
+		Name = "NestMound", Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(3.2, 12 * M, 12 * M),
+		CFrame = CFrame.new(center.X, floorY + 0.8, center.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = moss, Material = Enum.Material.Grass, CanCollide = true,
+	})
+	mound.Parent = siteFolder
+
+	-- twisted trunks + thorn canopies around the clearing (+Z face left open)
+	for i = 1, 16 do
+		local a = (i / 16) * math.pi * 2
+		local open = math.max(0, math.cos(a - math.pi / 2))
+		local r = (6 + math.random() * 3.2) * M * (1 + open * 0.12)
+		local h = (7 + math.random() * 4) * M
+		local x, z = center.X + math.cos(a) * r, center.Z + math.sin(a) * r
+		local trunk = part({
+			Name = "BrambleTrunk", Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(h, 1.5, 1.5),
+			CFrame = CFrame.new(x, floorY + h / 2, z)
+				* CFrame.Angles(0, math.random() * 3, math.rad(90) + math.rad(math.random() * 12 - 6)),
+			Color = bark, Material = Enum.Material.Wood, CanCollide = false,
+		})
+		trunk.Parent = siteFolder
+		for k = 1, 2 do
+			local canopy = part({
+				Name = "ThornCanopy", Shape = Enum.PartType.Ball,
+				Size = Vector3.new(5 + math.random() * 3, 4 + math.random() * 2, 5 + math.random() * 3),
+				CFrame = CFrame.new(x + (math.random() - 0.5) * 2, floorY + h + k * 1.6, z + (math.random() - 0.5) * 2),
+				Color = thorn, Material = Enum.Material.Grass, CanCollide = false,
+			})
+			canopy.Parent = siteFolder
+		end
+	end
+
+	-- thorn stems pushing out of the moss
+	for i = 1, 40 do
+		local a = math.random() * math.pi * 2
+		local r = (3 + math.random() * 6) * M
+		local spike = part({
+			Name = "Thorn", Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(2 + math.random() * 3, 0.5, 0.5),
+			CFrame = CFrame.new(center.X + math.cos(a) * r, floorY + 1, center.Z + math.sin(a) * r)
+				* CFrame.Angles(math.random() * 0.8, math.random() * 3, math.rad(90)),
+			Color = thorn, Material = Enum.Material.Grass, CanCollide = false,
+		})
+		spike.Parent = siteFolder
+	end
+
+	-- root arch over the way in (+Z)
+	for _, side in ipairs({ -1, 1 }) do
+		local leg = part({
+			Name = "RootArch", Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(7 * M, 1.6, 1.6),
+			CFrame = CFrame.new(center.X + side * 6 * M, floorY + 3.4 * M, center.Z + 6 * M)
+				* CFrame.Angles(0, 0, math.rad(90 - 26 * side)),
+			Color = Color3.fromRGB(74, 53, 36), Material = Enum.Material.Wood, CanCollide = false,
+		})
+		leg.Parent = siteFolder
+	end
+	local lintel = part({
+		Name = "RootArch", Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(9 * M, 1.5, 1.5),
+		CFrame = CFrame.new(center.X, floorY + 6.4 * M, center.Z + 6 * M) * CFrame.Angles(0, math.rad(90), math.rad(90)),
+		Color = Color3.fromRGB(74, 53, 36), Material = Enum.Material.Wood, CanCollide = false,
+	})
+	lintel.Parent = siteFolder
+
+	-- the vine nest the Big Egg sits in
+	for i = 1, 10 do
+		local a = (i / 10) * math.pi * 2
+		local coil = part({
+			Name = "VineNest", Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(2.4, 0.7, 0.7),
+			CFrame = CFrame.new(center.X + math.cos(a) * 1.9 * M, floorY + 1.8 * M, center.Z + math.sin(a) * 1.9 * M)
+				* CFrame.Angles(0, -a, math.rad(90)),
+			Color = Color3.fromRGB(96, 156, 52), Material = Enum.Material.Grass, CanCollide = false,
+		})
+		coil.Parent = siteFolder
+	end
+
+	-- green spore lamps: the only light in the grove
+	for i = 1, 7 do
+		local a = (i / 7) * math.pi * 2
+		local r = (4 + math.random() * 4) * M
+		local glow = part({
+			Name = "SporeLamp", Shape = Enum.PartType.Ball,
+			Size = Vector3.new(0.9, 0.9, 0.9),
+			CFrame = CFrame.new(center.X + math.cos(a) * r, floorY + (3 + math.random() * 5) * M, center.Z + math.sin(a) * r),
+			Color = Color3.fromRGB(150, 232, 118), Material = Enum.Material.Neon, Transparency = 0.25, CanCollide = false,
+		})
+		glow.Parent = siteFolder
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(160, 236, 130)
+		l.Range = 26
+		l.Brightness = 0.9
+		l.Shadows = false
+		l.Parent = glow
+	end
+end
+
 local function buildReefs()
 	local M = Config.STUD
 	local reefs = Instance.new("Model")
@@ -1292,9 +1612,13 @@ local function buildReefs()
 			rock.Parent = siteFolder
 		end
 
+		if zone.kind == "forest" then
+			buildBrambleGrove(zone, center, floorY, siteFolder)
+		end
+
 		-- themed props
-		local propName = ({ "Coral", "Coral", "Kelp", "Crystal", "Crystal" })[zone.id + 1]
-		for i = 1, 16 do
+		local propName = ({ "Coral", "Coral", "Kelp", "Crystal", "Crystal", "Bramble" })[zone.id + 1]
+		for i = 1, (zone.kind == "forest" and 0 or 16) do
 			local a = math.random() * math.pi * 2
 			local r = math.random() * 10 * M
 			local h = (propName == "Kelp") and (6 + math.random() * 9) * M or (2 + math.random() * 4) * M
@@ -1458,13 +1782,21 @@ local function buildBigEggs()
 		local home = Vector3.new(center.X * M, (zone.floorY + 2.4) * M, center.Z * M)
 
 		local bigRarity = { id = "big", name = "BIG EGG", color = Color3.fromRGB(255, 215, 106) }
-		local model, body = SharedUtil.MakeEgg(bigRarity, 3.2)
+		local isGrove = zone.kind == "forest"
+		local model, body = SharedUtil.MakeEgg(bigRarity, isGrove and 1.1 or 3.2)
 		body.Position = home
 		model.Name = "BigEgg_" .. zone.id
 		model.Parent = worldFolder.BigEggs
 
-		local guardianModel, guardianBody = SharedUtil.MakeGuardian(zone)
-		guardianBody.Position = home + Vector3.new(0, 9, 0)
+		local guardianModel, guardianBody
+		if isGrove then
+			-- sits beside the nest on the moss, not floating over the egg
+			guardianModel, guardianBody = SharedUtil.MakeBrambleMother(zone)
+			guardianBody.Position = home + Vector3.new(-11, -3 * M, -2)
+		else
+			guardianModel, guardianBody = SharedUtil.MakeGuardian(zone)
+			guardianBody.Position = home + Vector3.new(0, 9, 0)
+		end
 		guardianModel.Parent = worldFolder.Guardians
 
 		local prompt = Instance.new("ProximityPrompt")
@@ -1483,6 +1815,7 @@ local function buildBigEggs()
 			guardianBody = guardianBody,
 			zone = zone,
 			home = home,
+			restPos = guardianBody.Position,
 			radius = 6 * M,
 			angle = math.random() * math.pi * 2,
 			claimed = false,
@@ -1749,10 +2082,18 @@ local function stealBigEgg(player, state, big)
 	big.claimed = true
 	big.respawnAt = os.clock() + Config.BigEggRespawnSeconds
 	big.model.Parent = nil
-	big.guardianModel.Parent = nil
 	setAttributes(player, state)
 	broadcast(player.DisplayName .. " stole the " .. (Config.GuardianNames[big.zone.id + 1] or "Guardian") .. "'s BIG EGG!", "gold")
 	GameEvent:FireAllClients({ kind = "bigegg", zone = big.zone.id })
+
+	-- the bramble grove has a keeper: she does not orbit, she hunts
+	if big.zone.id == Config.Bramble.zoneId then
+		big.provoked = true
+		big.provokedAt = os.clock()
+		big.chase = { active = true, gaveUpAt = 0, lastHit = 0 }
+	else
+		big.guardianModel.Parent = nil
+	end
 end
 
 local function washedAway(player, state)
@@ -1970,6 +2311,10 @@ local function stepPlayer(player, state, dt, now)
 			hrp.AssemblyLinearVelocity = Vector3.new(vel.X * 0.97, vel.Y, vel.Z * 0.97)
 		elseif zone.hazard == "dark" then
 			-- handled by the client light falloff; the server just nags
+		elseif zone.hazard == "bramble" then
+			local awake = brambleOf(zone) and brambleOf(zone).chase and brambleOf(zone).chase.active
+			local drag = awake and 0.9 or 0.25
+			hrp.AssemblyLinearVelocity = Vector3.new(vel.X * (1 - drag * dt), vel.Y, vel.Z * (1 - drag * dt))
 		elseif zone.hazard == "storm" then
 			hrp.AssemblyLinearVelocity = vel + Vector3.new(math.sin(now * 1.7) * zone.hazardPower * STUD * dt * 6, 0, math.cos(now * 1.3) * zone.hazardPower * STUD * dt * 6)
 		end
@@ -1991,10 +2336,19 @@ local function stepPlayer(player, state, dt, now)
 
 	-- guardian damage + movement handled in world step
 	for _, big in ipairs(bigEggs) do
-		if not big.claimed and (pos - big.guardianBody.Position).Magnitude &lt; 13 and now &gt; state.slamCooldown then
-			state.slamCooldown = now + 1.5
-			data.hull = math.max(0, data.hull - Config.GuardianDamage)
-			Toast:FireClient(player, { text = (Config.GuardianNames[big.zone.id + 1] or "The Guardian") .. " slams you!", kind = "warn" })
+		local brambleHit = big.zone.id == Config.Bramble.zoneId and big.chase and big.chase.active
+		local reach = brambleHit and (Config.Bramble.catchRadius * STUD) or 13
+		local ready = brambleHit and (now &gt; (state.brambleHitAt or 0)) or (not big.claimed and now &gt; state.slamCooldown)
+		if ready and (pos - big.guardianBody.Position).Magnitude &lt; reach then
+			if brambleHit then
+				state.brambleHitAt = now + Config.Bramble.hitDelay
+				data.hull = math.max(0, data.hull - Config.Bramble.damage)
+				Toast:FireClient(player, { text = "The Bramble Mother rakes you — keep swimming!", kind = "warn" })
+			else
+				state.slamCooldown = now + 1.5
+				data.hull = math.max(0, data.hull - Config.GuardianDamage)
+				Toast:FireClient(player, { text = (Config.GuardianNames[big.zone.id + 1] or "The Guardian") .. " slams you!", kind = "warn" })
+			end
 			local dir = (pos - big.guardianBody.Position)
 			dir = Vector3.new(dir.X, math.abs(dir.Y) + 4, dir.Z)
 			if dir.Magnitude &gt; 0.1 then
@@ -2005,6 +2359,15 @@ local function stepPlayer(player, state, dt, now)
 			local vel = hrp.AssemblyLinearVelocity
 			hrp.AssemblyLinearVelocity = Vector3.new(vel.X + dir.X * 60, vel.Y + dir.Y * 60, vel.Z + dir.Z * 60)
 		end
+	end
+
+	-- HUD: how far away the bramble mother is (-1 when she is asleep)
+	local bramble = brambleOf(Config.Zones[Config.Bramble.zoneId + 1])
+	if bramble and bramble.chase and bramble.chase.active then
+		local gap = (pos - bramble.guardianBody.Position).Magnitude / STUD
+		player:SetAttribute("ChaseDist", gap)
+	else
+		player:SetAttribute("ChaseDist", -1)
 	end
 
 	-- ---------------------------------------------------------- stamina training
@@ -2076,23 +2439,89 @@ local function stepEggs(dt, now)
 	end
 end
 
+-- nearest diver to a point, in metres
+local function nearestDiver(posStuds)
+	local best, bestD = nil, math.huge
+	for player, state in pairs(players) do
+		local char = state.character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if hrp then
+			local d = (hrp.Position - posStuds).Magnitude
+			if d &lt; bestD then
+				bestD, best = d, hrp
+			end
+		end
+	end
+	return best, bestD
+end
+
+local function stepBrambleChase(big, dt, now)
+	local target, gap = nearestDiver(big.guardianBody.Position)
+	local home = big.home
+	local body = big.guardianBody
+	local b = Config.Bramble
+	local leash = b.leash * STUD
+
+	if not target then
+		big.chase.active = false
+	end
+	if big.chase.active and target then
+		local toTarget = target.Position - body.Position
+		local flat = Vector3.new(toTarget.X, 0, toTarget.Z)
+		local speed = big.zone.guardianSpeed * b.speedMul * STUD
+		if flat.Magnitude &gt; b.catchRadius * STUD * 0.8 then
+			local step = flat.Unit * speed * dt
+			body.CFrame = CFrame.new(body.Position + step) * CFrame.Angles(0, math.atan(flat.X, flat.Z), 0)
+		end
+		local playerAway = hypot((target.Position.X - home.X) / STUD, (target.Position.Z - home.Z) / STUD)
+		local strayed = hypot((body.Position.X - home.X) / STUD, (body.Position.Z - home.Z) / STUD)
+		if playerAway &gt; b.leash or strayed &gt; b.leash or now - big.provokedAt &gt; b.cooldown then
+			big.chase.active = false
+			big.chase.gaveUpAt = now
+			big.provoked = false
+			big.guardianModel.Parent = nil
+		end
+	elseif big.provoked then
+		-- walked home: fade her back into the nest area
+		local back = big.home + Vector3.new(-11, -3 * STUD, -2)
+		local delta = back - body.Position
+		if delta.Magnitude &lt; 4 then
+			body.CFrame = CFrame.new(back)
+			big.provoked = false
+			big.guardianModel.Parent = nil
+		else
+			body.CFrame = CFrame.new(body.Position + delta.Unit * big.zone.guardianSpeed * STUD * dt)
+		end
+	end
+end
+
 local function stepBigEggs(dt, now)
 	for _, big in ipairs(bigEggs) do
+		if big.chase then
+			stepBrambleChase(big, dt, now)
+		end
 		if big.claimed then
 			if now &gt;= big.respawnAt then
 				big.claimed = false
+				big.provoked = false
+				if big.chase then
+					big.chase.active = false
+					big.guardianBody.CFrame = CFrame.new(big.restPos)
+				end
 				placeEggBig(big)
 			end
 		else
 			local bob = math.sin(now * 1.2 + big.zone.id) * 1.6
 			big.body.CFrame = CFrame.new(big.home + Vector3.new(0, bob, 0)) * CFrame.Angles(0, now * 0.3, 0)
-			-- guardian circle
-			big.angle += (big.zone.guardianSpeed * STUD / big.radius) * dt * 0.55
-			local gx = big.home.X + math.cos(big.angle) * big.radius
-			local gz = big.home.Z + math.sin(big.angle) * big.radius
-			local gy = big.home.Y + 9 + math.sin(now * 1.3 + big.zone.id) * 3
-			local look = math.atan(big.home.Z - gz, big.home.X - gx)
-			big.guardianBody.CFrame = CFrame.new(gx, gy, gz) * CFrame.Angles(0, -look + math.pi / 2, 0)
+			-- guardian circle (the bramble mother just breathes beside her nest)
+			if big.zone.kind ~= "forest" then
+				big.angle += (big.zone.guardianSpeed * STUD / big.radius) * dt * 0.55
+				local gx = big.home.X + math.cos(big.angle) * big.radius
+				local gz = big.home.Z + math.sin(big.angle) * big.radius
+				local gy = big.home.Y + 9 + math.sin(now * 1.3 + big.zone.id) * 3
+				local look = math.atan(big.home.Z - gz, big.home.X - gx)
+				big.guardianBody.CFrame = CFrame.new(gx, gy, gz) * CFrame.Angles(0, -look + math.pi / 2, 0)
+			end
 		end
 	end
 end
@@ -2617,6 +3046,16 @@ end
 local trainTag = newLabel(gui, { Position = UDim2.new(0.5, -140, 1, -190), Size = UDim2.fromOffset(280, 34), Text = "💪 TRAINING STAMINA", TextSize = 16, Font = Enum.Font.GothamBlack, BackgroundColor3 = Color3.fromRGB(255, 209, 102), TextColor3 = Color3.fromRGB(58, 36, 0), Visible = false })
 local tt = Instance.new("UICorner"); tt.CornerRadius = UDim.new(1, 0); tt.Parent = trainTag
 
+-- bramble chase warning: shown while the grove guardian is awake (server sends
+-- the gap in metres through the ChaseDist attribute; -1 = all clear)
+local chaseBanner = newLabel(gui, {
+	Position = UDim2.new(0.5, -200, 0, 214), Size = UDim2.fromOffset(400, 42),
+	Text = "BRAMBLE MOTHER — 0 m", TextSize = 18, Font = Enum.Font.GothamBlack,
+	BackgroundColor3 = Color3.fromRGB(104, 22, 10), TextColor3 = Color3.fromRGB(255, 230, 212),
+	Visible = false,
+})
+local cb = Instance.new("UICorner"); cb.CornerRadius = UDim.new(1, 0); cb.Parent = chaseBanner
+
 poolBtn.MouseButton1Click:Connect(function()
 	if currentPanel == "CURRENT POOL" then closePanels() else openPanel("CURRENT POOL"); refreshStamina() end
 end)
@@ -2801,6 +3240,15 @@ local function updateHUD(dt)
 	staminaFill.Size = UDim2.fromScale(staminaLevel &gt;= Config.Stamina.maxLevel and 1 or math.clamp(staminaXp / staminaNeed, 0, 1), 1)
 	staminaNum.Text = staminaLevel &gt;= Config.Stamina.maxLevel and "MAX" or (math.floor(staminaXp) .. "/" .. staminaNeed)
 	trainTag.Visible = player:GetAttribute("Training") == true
+
+	local chaseDist = player:GetAttribute("ChaseDist") or -1
+	if chaseDist and chaseDist &gt;= 0 then
+		chaseBanner.Visible = true
+		chaseBanner.Text = string.format("BRAMBLE MOTHER — %dm", math.max(1, math.floor(chaseDist)))
+		chaseBanner.BackgroundColor3 = chaseDist &lt; 12 and Color3.fromRGB(150, 26, 10) or Color3.fromRGB(104, 22, 10)
+	else
+		chaseBanner.Visible = false
+	end
 
 	coinsLabel.Text = fmt(coins)
 	rateLabel.Text = string.format("+%.1f/s", income)

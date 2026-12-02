@@ -26,7 +26,7 @@ Config.Ocean = {
 }
 
 -- ---------------------------------------------------------------- zones
--- Five reef sites out on the ring, all shallow bowls. `staminaReq` gates entry
+-- Six reef sites out on the ring, all shallow bowls. `staminaReq` gates entry
 -- (the dive-treadmill stat), `suit` is the pressure-suit tier each floor needs.
 -- angle is the compass angle of the site on the ring (same as the browser).
 Config.Zones = {
@@ -35,6 +35,7 @@ Config.Zones = {
 		floorY = -8.5, depthLabel = "3-8m reef", color = Color3.fromRGB(43, 179, 201),
 		fogColor = Color3.fromRGB(47, 169, 196), ambient = Color3.fromRGB(159, 232, 239),
 		eggMul = 1.0, suit = 0, staminaReq = 0, guardianSpeed = 3.2, count = 16,
+		guardianColor = Color3.fromRGB(94, 226, 240),
 		hazard = "none", hazardPower = 0,
 		intro = "Easy pickings — learn to swim, grab and climb back out.",
 	},
@@ -43,6 +44,7 @@ Config.Zones = {
 		floorY = -11.5, depthLabel = "4-11m reef", color = Color3.fromRGB(26, 127, 159),
 		fogColor = Color3.fromRGB(29, 111, 146), ambient = Color3.fromRGB(95, 184, 204),
 		eggMul = 1.6, suit = 0, staminaReq = 2, guardianSpeed = 3.8, count = 15,
+		guardianColor = Color3.fromRGB(72, 178, 210),
 		hazard = "current", hazardPower = 3.2,
 		intro = "Warm coral reef — a steady current drags you off the eggs.",
 	},
@@ -51,6 +53,7 @@ Config.Zones = {
 		floorY = -14.5, depthLabel = "5-14m kelp", color = Color3.fromRGB(16, 87, 127),
 		fogColor = Color3.fromRGB(20, 73, 107), ambient = Color3.fromRGB(63, 143, 179),
 		eggMul = 2.5, suit = 1, staminaReq = 4, guardianSpeed = 4.4, count = 14,
+		guardianColor = Color3.fromRGB(58, 138, 172),
 		hazard = "kelp", hazardPower = 0.4,
 		intro = "A dark kelp forest that tangles and slows your swim.",
 	},
@@ -59,6 +62,7 @@ Config.Zones = {
 		floorY = -17.5, depthLabel = "6-17m rift", color = Color3.fromRGB(38, 32, 92),
 		fogColor = Color3.fromRGB(33, 27, 82), ambient = Color3.fromRGB(111, 95, 208),
 		eggMul = 4.0, suit = 2, staminaReq = 7, guardianSpeed = 5.0, count = 13,
+		guardianColor = Color3.fromRGB(140, 120, 236),
 		hazard = "dark", hazardPower = 0.35,
 		intro = "Pitch-dark water — your glow lure barely cuts it. Rare eggs.",
 	},
@@ -67,9 +71,36 @@ Config.Zones = {
 		floorY = -21, depthLabel = "8-21m vault", color = Color3.fromRGB(58, 28, 74),
 		fogColor = Color3.fromRGB(44, 20, 64), ambient = Color3.fromRGB(199, 162, 74),
 		eggMul = 6.0, suit = 3, staminaReq = 10, guardianSpeed = 5.6, count = 10,
+		guardianColor = Color3.fromRGB(236, 198, 96),
 		hazard = "storm", hazardPower = 0.55,
 		intro = "The legendary vault site: storms, elites and the best eggs in the sea.",
 	},
+	-- The bramble block: one grove of twisted thorns between Twilight and
+	-- Midnight. Its Big Egg sits in a vine nest and the Bramble Mother sleeps
+	-- beside it — steal the egg and she hunts you down (see Config.Bramble).
+	{
+		id = 5, name = "Bramble Hollow", short = "Bramble", angle = 1.575, kind = "forest",
+		floorY = -12.5, depthLabel = "4-12m bramble", color = Color3.fromRGB(47, 125, 74),
+		fogColor = Color3.fromRGB(15, 45, 30), ambient = Color3.fromRGB(111, 176, 115),
+		eggMul = 3.0, suit = 1, staminaReq = 3, guardianSpeed = 4.6, count = 12,
+		guardianColor = Color3.fromRGB(150, 214, 130),
+		hazard = "bramble", hazardPower = 0.5,
+		intro = "A drowned bramble grove. The nest is guarded — steal the egg and she will chase you.",
+	},
+}
+
+-- The Bramble Mother never orbits her egg: once it is stolen she runs the
+-- diver down, hits on contact and gives up when the diver leaves the grove.
+-- (The browser build uses the sculpted GLB; Roblox gets the procedural stand-in
+-- from SharedUtil.MakeBrambleMother because meshes cannot be shipped in source.)
+Config.Bramble = {
+	zoneId = 5,
+	leash = 34,          -- metres from the nest before she breaks off
+	catchRadius = 3.2,   -- metres: she has you
+	speedMul = 1.12,
+	damage = 12,
+	cooldown = 420,
+	hitDelay = 1.4,
 }
 
 function Config.SiteCenter(zoneId)
@@ -134,10 +165,13 @@ Config.Fish = {
 	{ id = "voidray", name = "Void Ray", zones = { 3 }, body = Color3.fromRGB(107, 91, 214), fin = Color3.fromRGB(67, 53, 158), shape = "flat" },
 	{ id = "abysslurker", name = "Abyss Lurker", zones = { 3, 4 }, body = Color3.fromRGB(47, 42, 102), fin = Color3.fromRGB(107, 91, 214), shape = "long" },
 	{ id = "goldeggkoi", name = "Golden Egg Koi", zones = { 4 }, body = Color3.fromRGB(255, 211, 78), fin = Color3.fromRGB(255, 159, 28), shape = "round" },
+	{ id = "bramblefin", name = "Bramblefin", zones = { 5 }, body = Color3.fromRGB(127, 191, 95), fin = Color3.fromRGB(63, 122, 52), shape = "round" },
+	{ id = "thornjaw", name = "Thornjaw", zones = { 5 }, body = Color3.fromRGB(154, 203, 106), fin = Color3.fromRGB(93, 143, 60), shape = "long" },
+	{ id = "nestkeeper", name = "Nest Keeper", zones = { 5, 2 }, body = Color3.fromRGB(192, 217, 138), fin = Color3.fromRGB(122, 154, 77), shape = "flat" },
 	{ id = "vaultwyrm", name = "Vault Wyrm", zones = { 4 }, body = Color3.fromRGB(241, 196, 15), fin = Color3.fromRGB(154, 107, 10), shape = "long" },
 }
 
-Config.GuardianNames = { "Reef Warden", "Twilight Maw", "Trench Widow", "Abyss Sovereign", "Vault Keeper" }
+Config.GuardianNames = { "Reef Warden", "Twilight Maw", "Trench Widow", "Abyss Sovereign", "Vault Keeper", "Bramble Mother" }
 
 -- ---------------------------------------------------------------- upgrades
 Config.Upgrades = {

@@ -9,6 +9,11 @@ const root = dirname(fileURLToPath(import.meta.url));
 const dist = join(root, 'dist');
 mkdirSync(dist, { recursive: true });
 
+// The Bramble Mother sculpt rides along as a base64 data URI so the single
+// file build never needs a fetch. (assets/bramble-mother.glb, ~320 KB)
+const glb = readFileSync(join(root, 'assets', 'bramble-mother.glb')).toString('base64');
+const glbTag = `<script>window.__BRAMBLE_GLB__="data:model/gltf-binary;base64,${glb}";</script>`;
+
 const result = await build({
   entryPoints: [join(root, 'src', 'main.js')],
   bundle: true,
@@ -24,7 +29,9 @@ const result = await build({
 // inline the bundle into the html so the preview stays fully self-contained
 const html = readFileSync(join(root, 'src', 'index.html'), 'utf8');
 const js = readFileSync(join(dist, 'app.js'), 'utf8');
-const inlined = html.replace('<script src="app.js"></script>', () => `<script>\n${js}\n</script>`);
+const inlined = html
+  .replace('<script src="app.js"></script>', () => `<script>\n${js}\n</script>`)
+  .replace('<head>', () => `<head>\n${glbTag}`);
 writeFileSync(join(dist, 'index.html'), inlined);
 
 // keep a standalone html file as the main deliverable

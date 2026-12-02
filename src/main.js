@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { OCEAN, ZONES, RARITIES, rarityById, UPGRADES, upgradeCost, SPECIES, speciesForZone,
   CODES, WEATHERS, REBIRTH_REQ, REBIRTH_BONUS, zoneAtDepth, STAMINA, staminaCost, POOL,
-  POOL_TIERS, poolTier, MAX_DEPTH_LIMIT, SITE_HALF } from './config.js';
+  POOL_TIERS, poolTier, MAX_DEPTH_LIMIT, SITE_HALF, BRAMBLE_ZONE, CHASE } from './config.js';
 import { siteCenter } from './world.js';
 import { ZONE_ANGLES } from './config.js';
 import { CurrentPool } from './pool.js';
@@ -331,7 +331,16 @@ class Game {
     p.carried.push({ rarity: 'legendary', zone: be.zone, color: '#ffd76a', big: true });
     this.world.claimBigEgg(be, this.now);
     this.sound.bigEgg();
-    this.ui.toast(`You stole the ${be.name}'s Big Egg!`, 'gold', 3600);
+    // the bramble grove has a keeper: steal her egg and she wakes up
+    if (be.zone === BRAMBLE_ZONE && this.world.startBrambleChase(be)) {
+      this.world.bramble.provoked = true;
+      this.world.bramble.provokedAt = this.now;
+      this.ui.toast('⚠ The Bramble Mother is awake — SWIM!', 'warn', 4200);
+      this.sound.growl();
+      this.world.burst(be.home, 0x9ef07a, 60, 18);
+    } else {
+      this.ui.toast(`You stole the ${be.name}'s Big Egg!`, 'gold', 3600);
+    }
     this.ui._bagRendered = -1;
   }
 
@@ -500,6 +509,43 @@ class Game {
     }
   }
 
+  // The Bramble Mother does not orbit: once her egg is gone she runs you down.
+  brambleChase(dt) {
+    const p = this.player;
+    const be = this.world.bigEggs[BRAMBLE_ZONE];
+    const br = this.world.bramble;
+    if (!be || !be.chase || !br || !br.ready) { this.ui.setChase(null); return; }
+    const ch = be.chase;
+    if (ch.active) this.ui.setChase(p.pos.distanceTo(be.pet.position));
+
+    // a long chase ends: she gives up and trudges home
+    if (!ch.active && br.provoked && ch.gaveUpAt && this.now - ch.gaveUpAt < 0.4 && !this._gaveUpToast) {
+      this._gaveUpToast = true;
+      this.ui.toast('She loses your scent and sinks back to the nest.', 'info', 3200);
+      setTimeout(() => { this._gaveUpToast = false; }, 6000);
+    }
+    if (br.provoked && this.now - (br.provokedAt || 0) > CHASE.cooldown) {
+      br.provoked = false;
+      ch.active = false;
+    }
+    if (!ch.active) { this.ui.setChase(null); return; }
+
+    // contact damage, once every 1.4 s
+    const d = p.pos.distanceTo(be.pet.position);
+    if (d < CHASE.catchRadius && this.now > (ch.lastHit || 0) + 1.4) {
+      ch.lastHit = this.now;
+      p.damage(CHASE.damage);
+      p.knockback(be.pet.position, 18);
+      this.sound.hurt();
+      this.world.burst(p.pos, 0xff6a4d, 30, 12);
+      this.ui.flashChase?.();
+      if (this.now - (this._lastBrambleToast || -99) > 6) {
+        this._lastBrambleToast = this.now;
+        this.ui.toast('The Bramble Mother rakes you — keep swimming!', 'warn', 2600);
+      }
+    }
+  }
+
   interactionPrompts() {
     const p = this.player;
     if (!this.started || this.paused) { this.ui.setPrompt(null); return; }
@@ -572,6 +618,12 @@ class Game {
       p.vel.z += Math.sin(ang) * zone.hazardPower * dt;
     } else if (zone.hazard === 'kelp') {
       p.vel.multiplyScalar(1 - Math.min(0.6, zone.hazardPower) * dt * 3);
+    } else if (zone.hazard === 'bramble') {
+      // thorns snag your fins: slow going while she is awake (she is the real hazard)
+      const awake = this.world.bramble && this.world.bramble.provoked;
+      const drag = (awake ? zone.hazardPower * 1.6 : zone.hazardPower * 0.5);
+      p.vel.multiplyScalar(1 - Math.min(0.75, drag) * dt * 2.4);
+      if (awake && Math.random() < dt * 2.5) this.world.burst(p.pos, 0x6f9a3a, 4, 4);
     } else if (zone.hazard === 'storm') {
       const t = this.now;
       p.vel.x += Math.sin(t * 1.7) * zone.hazardPower * dt * 6;
@@ -655,6 +707,7 @@ class Game {
       this.enforceSiteGate();
       this.autoPickup();
       this.guardianCheck(dtRaw);
+      this.brambleChase(dtRaw);
       this.interactionPrompts();
     } else {
       this.ui.setPrompt(null);

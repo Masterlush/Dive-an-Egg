@@ -10,9 +10,9 @@ A **“Dive For Eggs” / Steal-an-Egg mashup** built twice from one design:
 
 | Deliverable | Path | Status |
 | --- | --- | --- |
-| **Browser game** (three.js, single self-contained file) | `egg-dive.html` (~700 KB) | ✅ working, all suites green |
+| **Browser game** (three.js, single self-contained file) | `egg-dive.html` (~1.2 MB incl. the pet GLB) | ✅ working, all suites green |
 | **Browser source** (ES modules + esbuild) | `src/` | ✅ builds clean |
-| **Roblox place** (Luau + `.rbxlx`) | `roblox/` + `EggDive.rbxlx` (108 KB) | ✅ **ported to the island + reef map this session** |
+| **Roblox place** (Luau + `.rbxlx`) | `roblox/` + `EggDive.rbxlx` (126 KB) | ✅ island + reefs + bramble grove + chase |
 
 **Core theme:** the *speed treadmill* from Steal an Egg is replaced by a
 **swimming-pool treadmill (Current Pool)** that trains **Stamina**, which gates how
@@ -31,6 +31,7 @@ far out you can dive.
                     │  Midnight Kelp     (3.45)      │
                     │  Abyss Rise        (4.70)      │
                     │  The Egg Vault     (5.95)      │
+                    │  Bramble Hollow    (1.575) 🜲   │
                     └───────────────┬───────────────┘
                         HUB: island base at r = 0
                   (grass plateau radius 24, deck height y = 1.06)
@@ -73,6 +74,42 @@ steal guarded Big Eggs.
 
 ---
 
+### The Bramble Hollow (the one forest block) — session 3
+
+- Sixth site, `id 5`, `kind:'forest'`, angle **1.575 rad**, `floorY -12.5`,
+  `staminaReq 3`, `suit 1`, `guardianSpeed 4.6`, `eggMul 3.0`, `count 12`,
+  hazard `bramble` (thorns drag you, harder while she is awake).
+- Built by `World._buildBrambleGrove()`: moss floor + nest mound, 14 instanced
+  twisted trunks with 2 thorn canopies each, 34 hanging vines, 60 thorn stems,
+  a root arch on the +z face, 60 glowing spores, 7 dim green halos. All instanced
+  → the whole grove is ~8 draw calls.
+- **The pet**: the user's sculpt `bramble_mother_all.glb` (Drive id
+  `1xmo-CXW-RBQUHxQfQNpI_aMkHWnuOQeT`) → `tools/prepare-bramble.mjs` strips the
+  baked-in egg prims (`mat_13`/`mat_14`) and runs gltf-transform
+  (`--compress quantize --simplify true --simplify-error 0.0012`) →
+  `assets/bramble-mother.glb` (320 KB, 3 meshes, 16 105 tris). `build.mjs`
+  inlines it as a base64 data URI into `egg-dive.html`
+  (`window.__BRAMBLE_GLB__`, read by `config.BRAMBLE_MODEL`).
+- At load, `World._loadBramblePet()` **splits the sculpted vine nest** out of the
+  mesh (triangle test in the box x 1.40–2.85, y<1.15, z 0.05–1.45, the only
+  region where the nest lives) so the nest stays on the mound while the creature
+  moves. Body centre is re-origined, scale S = 2.0 (≈6.4 m beast), feet on the
+  mound, body 4.1 m −x of the nest.
+- Zone-5 Big Egg is a **nest egg**: scale 0.95 (vs 3.4), centre `floorY + 2.83`,
+  so it rests on the coil. `be.pet`, `be.petNest`, `be.petNestHome`, `be.petRest`,
+  `be.chase = {active, dist, lastHit, gaveUpAt}`.
+- **Chase** (`CHASE` in config, `World._updateBramble` + `Game.brambleChase`):
+  provoke on `claimBigEgg` → toast + banner + `sound.growl()`; runs at
+  `guardianSpeed * 1.12` (≈5.2 m/s) at the diver, turns to face them; contact
+  inside `catchRadius 3.2 m` costs `damage 12` hull every 1.4 s + knockback 18;
+  gives up when the diver (or she) is `leash 34 m` from the nest; `cooldown 420 s`;
+  egg respawn resets her. HUD: `#chaseBanner` (`ui.setChase`), red vignette
+  strength from the gap, chase toasts.
+- Roblox: `buildBrambleGrove()` builds the block part-for-part;
+  `SharedUtil.MakeBrambleMother()` is a procedural stand-in (Studio cannot ship a
+  GLB as source); `stepBrambleChase()` runs the same leash/catch/damage rules and
+  pushes `ChaseDist` to the client HUD banner.
+
 ## 3. Current file inventory
 
 ```
@@ -82,12 +119,14 @@ steal guarded Big Eggs.
 ├── serve.mjs              ← static server, 0.0.0.0:4173
 ├── src/
 │   ├── index.html         ← markup + all CSS (HUD, panels, site ladder, start screen)
-│   ├── config.js          ← ALL balance data: OCEAN, ZONES (5 sites), ZONE_ANGLES,
+│   ├── config.js          ← ALL balance data: OCEAN, ZONES (6 sites), ZONE_ANGLES,
+│   │                        BRAMBLE_ZONE, BRAMBLE_MODEL, CHASE,
 │   │                        SITE_HALF, POOL_TIERS, poolTier(), STAMINA, POOL,
 │   │                        zoneAtSite(), RARITIES, SPECIES, CODES…
 │   ├── save.js            ← localStorage save/load
 │   ├── world.js           ← ocean, reef bowls, eggs, big eggs + guardians, fish,
-│   │                        particles, siteCenter(), makeEggMesh(), makeFishMesh()
+│   │                        particles, bramble grove + pet loader/chase AI,
+│   │                        siteCenter(), makeEggMesh(), makeFishMesh()
 │   ├── base.js            ← the island (plateau, pens, stations, signs, fish school)
 │   ├── pool.js            ← CurrentPool: basin (tiers), pier, trails, totems, buoys,
 │   │                        site name plates, tier sign
@@ -103,20 +142,26 @@ steal guarded Big Eggs.
 │   ├── luau2lua.py        ← Luau→Lua shim (run before any syntax check)
 │   ├── tests/
 │   │   ├── mock_roblox.lua ← mocked Roblox API (Vector3/CFrame/Instance/services…)
-│   │   └── smoke_test.py   ← 27-check offline run of the real server scripts
+│   │   └── smoke_test.py   ← 43-check offline run of the real server scripts
 │   └── src/{Config,Economy,SharedUtil,ServerScriptService_Main,Client}.lua
-├── EggDive.rbxlx          ← Roblox place (regenerated: island + reefs)
+├── assets/
+│   ├── bramble-mother-src.glb ← raw Drive sculpt (1.85 MB, keeps its own egg)
+│   └── bramble-mother.glb     ← egg-stripped + optimised pet (320 KB, inlined)
+├── EggDive.rbxlx          ← Roblox place (island + reefs + bramble grove)
 ├── tools/
 │   ├── browser.mjs        ← shared Playwright launcher (CHROMIUM_PATH / sparticuz)
+│   ├── prepare-bramble.mjs ← pet asset pipeline (strip egg → quantize/simplify)
+│   ├── preview-model.mjs  ← headless GLB turntable → shots/model-*.png
 │   ├── offline-browser/   ← libnss/libnspr stubs so headless Chromium starts offline
 │   └── shoot.mjs          ← screenshot tour → shots/
-├── test.mjs               ← 19 mechanic checks
+├── test.mjs               ← 29 mechanic checks (incl. the bramble chase)
 ├── test-stamina.mjs       ← stamina treadmill suite
 ├── core-test.mjs          ← island end-to-end check
 ├── errtrace.mjs           ← pageerror watchdog (needs serve.mjs on :4173)
 ├── README.md              ← rewritten for the island + reef design
 └── shots/                 ← 70-island-spawn, 71-island-aerial, 72-aquarium-pens,
-                             73-twilight-reef, 74-current-pool
+                             73-twilight-reef, 74-current-pool,
+                             75-bramble-hollow, 76-bramble-chase, model-*
 ```
 
 ---
@@ -181,6 +226,19 @@ Lua runtime for the Roblox smoke test.
 - ✅ `test.mjs` 19/19, `test-stamina.mjs` green, `core-test.mjs` green (now with
   real assertions), `errtrace.mjs` clean, no console errors anywhere.
 
+**Bramble Hollow (session 3)**
+- ✅ Sixth forest block at 1.575 rad, grove visuals, nest mound, arch, spores.
+- ✅ Pet sculpt processed (egg stripped) and inlined into the single-file build.
+- ✅ Nest split off the mesh so it stays under the egg; she idles beside it.
+- ✅ Chase AI: provoke on steal, 5.2 m/s pursuit, 3.2 m catch for 12 hull every
+  1.4 s + knockback, 34 m leash, 420 s cooldown, home reset on respawn.
+- ✅ HUD banner + red vignette + toasts; `test.mjs` scenario D (10 steps) green.
+- ✅ Roblox: grove builder, bramble stand-in, chase + `ChaseDist` HUD;
+  `smoke_test.py` 43/43 (hull 100 → 88 on contact).
+- ⚠️ The sculpt's texture-less flat colours read pale under the grove's ambient
+  light; `color.multiplyScalar(0.8)` + `roughness 0.95` was applied to keep her
+  from blowing out. Revisit if the user wants her darker.
+
 **Roblox**
 - ✅ Config rewritten for the new map: island metres + `STUD = 2.6`, five sites
   with `angle/floorY/staminaReq/hazard/suit`, `ZoneAtSite()`, `SiteCenter()`,
@@ -205,16 +263,20 @@ Lua runtime for the Roblox smoke test.
 
 ## 6. What still needs doing (priority order)
 
-1. **Playtest the Roblox place in Studio.** Expect to tune: island part scaling
+1. **Playtest in a browser with a real GPU.** The chase AI was tuned headless
+   (SwiftShader runs the frame loop at ~1-2 fps); check the 5.2 m/s pace, the
+   3.2 m catch radius and the 34 m leash feel right on a real frame rate, and
+   that the Bramble Mother's size reads as "monster" rather than "stuck".
+2. **Playtest the Roblox place in Studio.** Expect to tune: island part scaling
   vs. the Humanoid, swim feel, ProximityPrompt distances, and the pen fish display.
-2. **Balance pass** after playtest: XP curve, tier costs, eggs per site, oxygen
+3. **Balance pass** after playtest: XP curve, tier costs, eggs per site, oxygen
    drain in shallow water, pressure ramp (`3 + excess*2`).
-3. **Visual polish** in the browser build: at an upward camera angle the ocean
+4. **Visual polish** in the browser build: at an upward camera angle the ocean
    surface reads as hard blue triangles near a site; the bowls could use more rim
    rocks so the sand disc does not read as a plate.
-4. **Roblox client parity**: the browser has a full shop/panel flow; the Roblox
+5. **Roblox client parity**: the browser has a full shop/panel flow; the Roblox
    shop is still the older list layout (values already match).
-5. **Second map picture** the user mentioned (monster dens / territories) is still
+6. **Second map picture** the user mentioned (monster dens / territories) is still
    pending — nothing has been built for it.
 
 ---
@@ -239,9 +301,14 @@ ZONES[1] Twilight Reef    floorY -11.5  staminaReq 2   hazard current (3.2)
 ZONES[2] Midnight Kelp    floorY -14.5  staminaReq 4   hazard kelp   (0.4)
 ZONES[3] Abyss Rise       floorY -17.5  staminaReq 7   hazard dark   (0.35)
 ZONES[4] The Egg Vault    floorY -21    staminaReq 10  hazard storm  (0.55)
+ZONES[5] Bramble Hollow   floorY -12.5  staminaReq 3   hazard bramble(0.5) kind 'forest'
 
-SITE_HALF = 10   SITE_RADIUS = 40   ZONE_ANGLES = [0.95, 2.2, 3.45, 4.7, 5.95]
-ZONE_EGG_COUNTS = [16, 15, 14, 13, 10]   (68 eggs total)
+BRAMBLE_ZONE = 5     BRAMBLE_MODEL = window.__BRAMBLE_GLB__ || '../assets/bramble-mother.glb'
+CHASE = { leash: 34, catchRadius: 3.2, speedMul: 1.12, damage: 12, cooldown: 420 }
+pet transform: S = 2.0, NEST (2.05, 0.35, 0.72), BODY (0, 1.4, 0.2), feet at floorY + 0.9
+
+SITE_HALF = 10   SITE_RADIUS = 40   ZONE_ANGLES = [0.95, 2.2, 3.45, 4.7, 5.95, 1.575]
+ZONE_EGG_COUNTS = [16, 15, 14, 13, 10, 12]   (80 eggs total)
 Roblox: STUD = 2.6 studs per metre
 ```
 
@@ -262,3 +329,8 @@ legendary 1 (weights), income 1.0 → 12.0.
   aquarium”; the base should read as a proper land base.
 - A **second map picture is still incoming** for the monster dens/territories where
   eggs live — pending the user's upload.
+- **Use the uploaded pet model as-is** (`bramble_mother_all.glb`) and don't let its
+  baked-in egg double up with the stealable Big Egg.
+- **Only one forest block**, not a whole biome family; it stays a drowned grove on
+  the seafloor (the map stays ocean).
+- The pet **must chase the player after the egg is stolen**.
